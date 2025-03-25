@@ -20,14 +20,16 @@ const Dashboard: React.FC = () => {
   const { data: repository, isLoading: isRepoLoading } = useQuery({
     queryKey: ['/api/repositories', repositoryId],
     queryFn: () => fetchRepository(repositoryId!),
-    enabled: !!repositoryId
+    enabled: !!repositoryId,
+    refetchInterval: (data) => data?.status === 'analyzing' ? 2000 : false,
   });
 
   // Fetch vulnerabilities
   const { data: vulnerabilities, isLoading: isVulnLoading } = useQuery({
     queryKey: ['/api/repositories', repositoryId, 'vulnerabilities'],
     queryFn: () => fetchVulnerabilities(repositoryId!),
-    enabled: !!repositoryId
+    enabled: !!repositoryId,
+    refetchInterval: 2000, // Regular refresh interval for new vulnerabilities
   });
 
   // Fetch sandbox deployment
