@@ -827,13 +827,14 @@ function getGenericXssRemediation(): string {
 \`\`\`
 // Always encode/escape data before inserting it into HTML
 // For HTML context:
-const safeHtml = escapeHtml(userInput);
+const inputValue = "user data";
+const safeHtml = escapeHtml(inputValue);
 
 // For JavaScript context:
-const safeJs = escapeJs(userInput);
+const safeJs = escapeJs(inputValue);
 
 // For URL context:
-const safeUrl = encodeURIComponent(userInput);
+const safeUrl = encodeURIComponent(inputValue);
 \`\`\`
 
 2. Content Security Policy (CSP)
@@ -845,10 +846,10 @@ Content-Security-Policy: default-src 'self'; script-src 'self'; object-src 'none
 3. Use Framework Auto-Escaping
 \`\`\`
 // Most modern frameworks automatically escape output:
-// React: <div>{userInput}</div>
-// Vue: <div>{{ userInput }}</div>
-// Angular: <div>{{ userInput }}</div>
-// Template engines: <%= userInput %>
+// React: <div>{inputValue}</div>
+// Vue: <div>{{ inputValue }}</div>
+// Angular: <div>{{ inputValue }}</div>
+// Template engines: <%= inputValue %>
 \`\`\`
 
 4. HTML Sanitization Libraries
@@ -861,13 +862,13 @@ const clean = DOMPurify.sanitize(dirtyHtml);
 5. Context-Specific Escaping
 \`\`\`
 // For HTML elements:
-element.textContent = userInput; // Safe - auto-escapes
+element.textContent = inputValue; // Safe - auto-escapes
 
 // For attributes:
-element.setAttribute('data-info', userInput); // Safe for most attributes
+element.setAttribute('data-info', inputValue); // Safe for most attributes
 
 // For JavaScript events, avoid directly embedding user input:
-// DON'T: <button onclick="alert('${userInput}')">Click me</button>
+// DON'T: <button onclick="alert('${inputValue}')">Click me</button>
 // DO: Attach event listeners programmatically instead
 \`\`\`
 
