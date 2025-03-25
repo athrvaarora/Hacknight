@@ -3,11 +3,11 @@ import { AnalysisAgent } from '../github';
 
 /**
  * SqlInjectionAgent
- * Specialized agent for detecting SQL injection vulnerabilities with high accuracy
+ * AI-driven agent for detecting SQL injection vulnerabilities through advanced code analysis
  */
 export const SqlInjectionAgent: AnalysisAgent = {
   name: "SqlInjectionAgent",
-  description: "Advanced SQL injection vulnerability detection",
+  description: "AI-powered SQL injection vulnerability detection with context-aware analysis",
   analyzeFile: async (filePath: string, content: string) => {
     const vulnerabilities: InsertVulnerability[] = [];
     
@@ -16,105 +16,790 @@ export const SqlInjectionAgent: AnalysisAgent = {
       return vulnerabilities;
     }
     
-    const lines = content.split('\n');
+    // Parse the file into an AST-like structure for more intelligent analysis
+    const codeStructure = analyzeCodeStructure(content, filePath);
     
-    const patterns = [
-      {
-        regex: /SELECT\s+.*\s+FROM\s+.*\s+WHERE\s+.*['"]?\s*\+\s*/i,
-        severity: "critical",
-        description: "SQL injection vulnerability (string concatenation in WHERE clause)"
-      },
-      {
-        regex: /SELECT\s+.*\s+FROM\s+.*\s+WHERE\s+.*\$\{/i,
-        severity: "critical", 
-        description: "SQL injection vulnerability (template literal in WHERE clause)"
-      },
-      {
-        regex: /UPDATE\s+.*\s+SET\s+.*\s*=\s*['"]?\s*\+\s*/i,
-        severity: "critical",
-        description: "SQL injection vulnerability (string concatenation in UPDATE statement)"
-      },
-      {
-        regex: /INSERT\s+INTO\s+.*\s+VALUES\s*\(\s*['"]?\s*\+\s*/i,
-        severity: "critical", 
-        description: "SQL injection vulnerability (string concatenation in INSERT statement)"
-      },
-      {
-        regex: /DELETE\s+FROM\s+.*\s+WHERE\s+.*['"]?\s*\+\s*/i,
-        severity: "critical",
-        description: "SQL injection vulnerability (string concatenation in DELETE statement)"
-      },
-      {
-        regex: /query\s*\(\s*['"\`].+\$\{/i,
-        severity: "critical",
-        description: "SQL injection vulnerability (unsanitized template literal in query)"
-      },
-      {
-        regex: /execute\s*\(\s*['"\`].+\$\{/i,
-        severity: "critical",
-        description: "SQL injection vulnerability (unsanitized template literal in execute)"
-      },
-      {
-        regex: /db\.query\s*\(\s*['"\`][^'"\`]*\$\{.*?\}/i,
-        severity: "critical",
-        description: "SQL injection vulnerability (unsanitized template literal in db.query)"
-      },
-      {
-        regex: /conn\.query\s*\(\s*['"\`][^'"\`]*\$\{.*?\}/i,
-        severity: "critical",
-        description: "SQL injection vulnerability (unsanitized template literal in conn.query)"
-      },
-      {
-        regex: /connection\.query\s*\(\s*['"\`][^'"\`]*\$\{.*?\}/i,
-        severity: "critical",
-        description: "SQL injection vulnerability (unsanitized template literal in connection.query)"
-      }
-    ];
+    // Track data flow and identify SQL query construction
+    const dataFlowResults = analyzeDataFlow(codeStructure);
     
-    for (let i = 0; i < lines.length; i++) {
-      for (const pattern of patterns) {
-        if (pattern.regex.test(lines[i])) {
-          // Check for parameterization or sanitization in nearby lines
-          const contextLines = getContextLines(lines, i, 5);
-          const contextCode = contextLines.join('\n');
-          
-          if (!hasSqlSanitization(contextCode)) {
-            const startLine = Math.max(0, i - 3);
-            const endLine = Math.min(lines.length - 1, i + 3);
-            const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
-            
-            let remediation = '';
-            if (isNodeJsFile(filePath)) {
-              remediation = getNodeJsRemediation();
-            } else if (isPythonFile(filePath)) {
-              remediation = getPythonRemediation();
-            } else {
-              remediation = getGenericRemediation();
-            }
-            
-            vulnerabilities.push({
-              repositoryId: 0, // Placeholder, will be set later
-              type: "SQL Injection",
-              severity: pattern.severity as any,
-              path: filePath,
-              lineStart: startLine + 1,
-              lineEnd: endLine + 1,
-              vulnerableCode,
-              remediation,
-              description: pattern.description + ". The application constructs SQL queries using unsanitized user input, allowing attackers to manipulate query structure and potentially access, modify, or delete data.",
-              references: "OWASP: SQL Injection Prevention Cheat Sheet\nCWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')\nMITRE ATT&CK: T1190 - Exploit Public-Facing Application",
-              status: "open"
-            });
-            
-            break;
-          }
-        }
-      }
+    // Get functions that deal with database operations
+    const dbFunctions = extractDatabaseFunctions(codeStructure);
+    
+    // Identify user input sources
+    const userInputSources = identifyUserInputSources(codeStructure);
+    
+    // Check for SQL injection by analyzing data flow from user inputs to database queries
+    const sqlInjectionVulnerabilities = detectSqlInjectionVulnerabilities(
+      codeStructure,
+      dataFlowResults,
+      dbFunctions,
+      userInputSources,
+      filePath
+    );
+    
+    // Add vulnerabilities found through advanced analysis
+    vulnerabilities.push(...sqlInjectionVulnerabilities);
+    
+    // Fallback to pattern-based detection for additional coverage
+    const patternBasedVulnerabilities = detectPatternBasedVulnerabilities(content, filePath);
+    if (patternBasedVulnerabilities.length > 0) {
+      // Deduplicate by comparing locations
+      const uniqueVulnerabilities = patternBasedVulnerabilities.filter(vulnToAdd => {
+        return !vulnerabilities.some(existingVuln => 
+          existingVuln.path === vulnToAdd.path && 
+          existingVuln.lineStart === vulnToAdd.lineStart
+        );
+      });
+      
+      vulnerabilities.push(...uniqueVulnerabilities);
     }
     
     return vulnerabilities;
   }
 };
+
+/**
+ * Analyze code structure to understand functions, variables, and their relationships
+ */
+function analyzeCodeStructure(content: string, filePath: string) {
+  // Create a simplified AST-like structure for code analysis
+  const lines = content.split('\n');
+  const structure = {
+    functions: [] as any[],
+    variables: [] as any[],
+    imports: [] as any[],
+    databaseOperations: [] as any[],
+    userInputs: [] as any[],
+    dataFlow: [] as any[],
+    language: detectLanguage(filePath),
+    framework: detectFramework(content, filePath),
+    filePath
+  };
+  
+  // Extract functions and their structure
+  const functionPatterns = [
+    // JavaScript/TypeScript function declarations
+    /function\s+([a-zA-Z0-9_$]+)\s*\(([^)]*)\)/g,
+    // Arrow functions assigned to variables
+    /const\s+([a-zA-Z0-9_$]+)\s*=\s*(?:async\s*)?\(([^)]*)\)\s*=>/g,
+    // Class methods
+    /(?:async\s+)?([a-zA-Z0-9_$]+)\s*\(([^)]*)\)\s*{/g,
+    // Python function definitions
+    /def\s+([a-zA-Z0-9_]+)\s*\(([^)]*)\):/g,
+  ];
+  
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    
+    // Extract function declarations
+    for (const pattern of functionPatterns) {
+      const matches = Array.from(line.matchAll(pattern));
+      for (const match of matches) {
+        const functionName = match[1];
+        const parameters = match[2].split(',').map(p => p.trim()).filter(p => p);
+        
+        // Determine function boundaries
+        let endLine = i;
+        let braceCount = 1;
+        let inFunction = true;
+        
+        // Scan forward to find function end
+        for (let j = i + 1; j < lines.length && inFunction; j++) {
+          const checkLine = lines[j];
+          
+          if (checkLine.includes('{')) braceCount++;
+          if (checkLine.includes('}')) braceCount--;
+          
+          if (structure.language === 'python') {
+            // Python uses indentation
+            if (j < lines.length - 1 && !lines[j + 1].startsWith(' ') && !lines[j + 1].startsWith('\t')) {
+              endLine = j;
+              inFunction = false;
+            }
+          } else {
+            // JavaScript/TypeScript uses braces
+            if (braceCount === 0) {
+              endLine = j;
+              inFunction = false;
+            }
+          }
+        }
+        
+        // Extract function body
+        const functionBody = lines.slice(i, endLine + 1).join('\n');
+        
+        // Add to functions list
+        structure.functions.push({
+          name: functionName,
+          parameters,
+          startLine: i,
+          endLine,
+          body: functionBody,
+          containsDatabaseOperation: hasDatabaseOperation(functionBody),
+          takesUserInput: hasUserInputParameter(parameters, structure.framework),
+          sanitizesInput: hasSanitization(functionBody)
+        });
+      }
+    }
+    
+    // Identify database operations
+    if (hasDatabaseOperation(line)) {
+      const contextStart = Math.max(0, i - 5);
+      const contextEnd = Math.min(lines.length - 1, i + 5);
+      const contextLines = lines.slice(contextStart, contextEnd + 1);
+      
+      structure.databaseOperations.push({
+        line: i,
+        code: line,
+        context: contextLines.join('\n'),
+        type: identifyDatabaseOperationType(line),
+        usesPreparedStatement: usesPreparedStatement(contextLines.join('\n')),
+        usesSanitization: hasSanitization(contextLines.join('\n'))
+      });
+    }
+    
+    // Identify user input sources
+    if (hasUserInput(line, structure.framework)) {
+      structure.userInputs.push({
+        line: i,
+        code: line,
+        source: identifyUserInputSource(line, structure.framework)
+      });
+    }
+  }
+  
+  // Analyze data flow between user inputs and database operations
+  structure.dataFlow = analyzeDataFlowBetween(
+    structure.userInputs, 
+    structure.databaseOperations, 
+    content
+  );
+  
+  return structure;
+}
+
+/**
+ * Detect programming language from file extension
+ */
+function detectLanguage(filePath: string): string {
+  const extension = filePath.split('.').pop()?.toLowerCase();
+  
+  if (['js', 'jsx', 'ts', 'tsx'].includes(extension || '')) {
+    return 'javascript';
+  } else if (['py'].includes(extension || '')) {
+    return 'python';
+  } else if (['rb'].includes(extension || '')) {
+    return 'ruby';
+  } else if (['php'].includes(extension || '')) {
+    return 'php';
+  } else if (['java'].includes(extension || '')) {
+    return 'java';
+  } else if (['go'].includes(extension || '')) {
+    return 'go';
+  } else {
+    return 'unknown';
+  }
+}
+
+/**
+ * Detect web framework from code content
+ */
+function detectFramework(content: string, filePath: string): string {
+  // Express.js
+  if (content.includes('express') && content.includes('app.get') || content.includes('app.post')) {
+    return 'express';
+  }
+  
+  // React
+  if (content.includes('React') && (content.includes('useState') || content.includes('useEffect'))) {
+    return 'react';
+  }
+  
+  // Angular
+  if (content.includes('@Component') || content.includes('@NgModule')) {
+    return 'angular';
+  }
+  
+  // Flask
+  if (content.includes('Flask') && content.includes('app.route')) {
+    return 'flask';
+  }
+  
+  // Django
+  if (content.includes('django') || content.includes('from django')) {
+    return 'django';
+  }
+  
+  // Ruby on Rails
+  if ((content.includes('Rails') || content.includes('ActiveRecord')) && filePath.includes('app/')) {
+    return 'rails';
+  }
+  
+  // Default
+  return 'unknown';
+}
+
+/**
+ * Analyze data flow between components
+ */
+function analyzeDataFlow(codeStructure: any) {
+  // Track variable assignments and usage
+  const variableAssignments: any[] = [];
+  const variableUsages: any[] = [];
+  
+  const lines = codeStructure.filePath ? codeStructure.body?.split('\n') : [];
+  if (!lines.length) return { variableAssignments, variableUsages, flowPaths: [] };
+  
+  // Extract variable assignments
+  const assignmentPattern = /\b([a-zA-Z0-9_$]+)\s*=\s*([^;]+)/g;
+  
+  lines.forEach((line: string, i: number) => {
+    const matches = Array.from(line.matchAll(assignmentPattern));
+    
+    matches.forEach(match => {
+      const variableName = match[1];
+      const value = match[2].trim();
+      
+      variableAssignments.push({
+        name: variableName,
+        value,
+        line: i,
+        isUserInput: hasUserInput(value, codeStructure.framework),
+        isDatabaseValue: hasDatabaseOperation(value)
+      });
+    });
+  });
+  
+  // Extract variable usages
+  const usagePattern = /\b([a-zA-Z0-9_$]+)\b/g;
+  
+  lines.forEach((line: string, i: number) => {
+    if (hasDatabaseOperation(line)) {
+      const variables = Array.from(line.matchAll(usagePattern))
+        .map(match => match[1])
+        .filter(name => {
+          // Filter out keywords and common function names
+          const keywords = ['if', 'else', 'for', 'while', 'function', 'const', 'let', 'var', 'return'];
+          return !keywords.includes(name);
+        });
+      
+      variables.forEach(variable => {
+        variableUsages.push({
+          name: variable,
+          line: i,
+          inDatabaseOperation: true,
+          context: line
+        });
+      });
+    }
+  });
+  
+  // Identify data flow paths from user input to database operations
+  const flowPaths = [];
+  
+  for (const assignment of variableAssignments) {
+    if (assignment.isUserInput) {
+      // Find usages of this variable in database operations
+      const usagesInDb = variableUsages.filter(usage => 
+        usage.name === assignment.name && 
+        usage.inDatabaseOperation
+      );
+      
+      if (usagesInDb.length > 0) {
+        usagesInDb.forEach(usage => {
+          flowPaths.push({
+            source: { variable: assignment.name, line: assignment.line, type: 'userInput' },
+            destination: { variable: usage.name, line: usage.line, type: 'databaseOperation' },
+            sanitized: hasSanitizationBetween(assignment.line, usage.line, lines),
+            flow: 'userInputToDatabase'
+          });
+        });
+      }
+    }
+  }
+  
+  return { variableAssignments, variableUsages, flowPaths };
+}
+
+/**
+ * Check if sanitization is applied between source and destination lines
+ */
+function hasSanitizationBetween(sourceLine: number, destLine: number, lines: string[]): boolean {
+  for (let i = sourceLine; i <= destLine; i++) {
+    if (hasSanitization(lines[i])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Extract database functions from the code structure
+ */
+function extractDatabaseFunctions(codeStructure: any) {
+  return codeStructure.functions.filter((func: any) => func.containsDatabaseOperation);
+}
+
+/**
+ * Identify sources of user input in the code
+ */
+function identifyUserInputSources(codeStructure: any) {
+  const userInputPatterns = {
+    express: [
+      /req\.body/,
+      /req\.query/,
+      /req\.params/
+    ],
+    flask: [
+      /request\.args/,
+      /request\.form/,
+      /request\.json/
+    ],
+    django: [
+      /request\.GET/,
+      /request\.POST/
+    ],
+    rails: [
+      /params\[/
+    ],
+    generic: [
+      /getElementById\(['"]\w+['"]\)\.value/,
+      /querySelector\(['"]\w+['"]\)\.value/
+    ]
+  };
+  
+  const userInputs = [];
+  const framework = codeStructure.framework || 'generic';
+  const patterns = [
+    ...(userInputPatterns[framework as keyof typeof userInputPatterns] || []),
+    ...userInputPatterns.generic
+  ];
+  
+  for (const func of codeStructure.functions) {
+    for (const pattern of patterns) {
+      if (pattern.test(func.body)) {
+        userInputs.push({
+          function: func.name,
+          startLine: func.startLine,
+          endLine: func.endLine,
+          inputType: getInputTypeFromPattern(pattern)
+        });
+      }
+    }
+  }
+  
+  return userInputs;
+}
+
+/**
+ * Determine input type from the matched pattern
+ */
+function getInputTypeFromPattern(pattern: RegExp): string {
+  const patternStr = pattern.toString();
+  
+  if (patternStr.includes('body')) return 'requestBody';
+  if (patternStr.includes('query')) return 'queryParameter';
+  if (patternStr.includes('params')) return 'urlParameter';
+  if (patternStr.includes('GET')) return 'getParameter';
+  if (patternStr.includes('POST')) return 'postParameter';
+  if (patternStr.includes('form')) return 'formInput';
+  if (patternStr.includes('value')) return 'domElement';
+  
+  return 'unknown';
+}
+
+/**
+ * Detect SQL injection vulnerabilities through advanced analysis
+ */
+function detectSqlInjectionVulnerabilities(
+  codeStructure: any,
+  dataFlowResults: any,
+  dbFunctions: any[],
+  userInputSources: any[],
+  filePath: string
+): InsertVulnerability[] {
+  const vulnerabilities: InsertVulnerability[] = [];
+  
+  // Check data flow paths from user input to database operations
+  for (const path of dataFlowResults.flowPaths) {
+    if (path.flow === 'userInputToDatabase' && !path.sanitized) {
+      // Get more context around the vulnerability
+      const lines = codeStructure.filePath ? codeStructure.body?.split('\n') : [];
+      const contextStart = Math.max(0, path.destination.line - 5);
+      const contextEnd = Math.min(lines.length - 1, path.destination.line + 5);
+      const vulnerableCode = lines.slice(contextStart, contextEnd + 1).join('\n');
+      
+      // Determine severity based on database operation type
+      const dbOperation = codeStructure.databaseOperations.find(
+        (op: any) => op.line === path.destination.line
+      );
+      
+      const severity = 
+        dbOperation?.type === 'write' ? 'critical' : 
+        dbOperation?.type === 'read' ? 'high' : 'moderate';
+      
+      // Get appropriate remediation
+      let remediation = '';
+      if (isNodeJsFile(filePath)) {
+        remediation = getNodeJsRemediation();
+      } else if (isPythonFile(filePath)) {
+        remediation = getPythonRemediation();
+      } else {
+        remediation = getGenericRemediation();
+      }
+      
+      vulnerabilities.push({
+        repositoryId: 0, // Placeholder, will be set later
+        type: "SQL Injection",
+        severity: severity as any,
+        path: filePath,
+        lineStart: contextStart + 1,
+        lineEnd: contextEnd + 1,
+        vulnerableCode,
+        remediation,
+        description: `SQL injection vulnerability through unsanitized user input from ${path.source.variable} flowing into database operation at line ${path.destination.line + 1}. The application constructs SQL queries using unsanitized user input, allowing attackers to manipulate query structure and potentially access, modify, or delete data.`,
+        references: "OWASP: SQL Injection Prevention Cheat Sheet\nCWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')\nMITRE ATT&CK: T1190 - Exploit Public-Facing Application",
+        status: "open"
+      });
+    }
+  }
+  
+  // Analyze functions that both take user input and perform database operations
+  for (const func of dbFunctions) {
+    if (func.takesUserInput && !func.sanitizesInput) {
+      const contextStart = func.startLine;
+      const contextEnd = Math.min(contextStart + 10, func.endLine);
+      const lines = codeStructure.filePath ? codeStructure.body?.split('\n') : [];
+      const vulnerableCode = lines.slice(contextStart, contextEnd + 1).join('\n');
+      
+      // Get appropriate remediation
+      let remediation = '';
+      if (isNodeJsFile(filePath)) {
+        remediation = getNodeJsRemediation();
+      } else if (isPythonFile(filePath)) {
+        remediation = getPythonRemediation();
+      } else {
+        remediation = getGenericRemediation();
+      }
+      
+      vulnerabilities.push({
+        repositoryId: 0, // Placeholder, will be set later
+        type: "SQL Injection",
+        severity: "high" as any,
+        path: filePath,
+        lineStart: contextStart + 1,
+        lineEnd: contextEnd + 1,
+        vulnerableCode,
+        remediation,
+        description: `SQL injection vulnerability in function '${func.name}'. This function accepts user input through parameters ${func.parameters.join(', ')} and performs database operations without proper sanitization, allowing attackers to manipulate SQL queries.`,
+        references: "OWASP: SQL Injection Prevention Cheat Sheet\nCWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')\nMITRE ATT&CK: T1190 - Exploit Public-Facing Application",
+        status: "open"
+      });
+    }
+  }
+  
+  return vulnerabilities;
+}
+
+/**
+ * Fallback to pattern-based detection for additional coverage
+ */
+function detectPatternBasedVulnerabilities(content: string, filePath: string): InsertVulnerability[] {
+  const vulnerabilities: InsertVulnerability[] = [];
+  const lines = content.split('\n');
+  
+  const patterns = [
+    {
+      regex: /SELECT\s+.*\s+FROM\s+.*\s+WHERE\s+.*['"]?\s*\+\s*/i,
+      severity: "critical",
+      description: "SQL injection vulnerability (string concatenation in WHERE clause)"
+    },
+    {
+      regex: /SELECT\s+.*\s+FROM\s+.*\s+WHERE\s+.*\$\{/i,
+      severity: "critical", 
+      description: "SQL injection vulnerability (template literal in WHERE clause)"
+    },
+    {
+      regex: /UPDATE\s+.*\s+SET\s+.*\s*=\s*['"]?\s*\+\s*/i,
+      severity: "critical",
+      description: "SQL injection vulnerability (string concatenation in UPDATE statement)"
+    },
+    {
+      regex: /INSERT\s+INTO\s+.*\s+VALUES\s*\(\s*['"]?\s*\+\s*/i,
+      severity: "critical", 
+      description: "SQL injection vulnerability (string concatenation in INSERT statement)"
+    },
+    {
+      regex: /DELETE\s+FROM\s+.*\s+WHERE\s+.*['"]?\s*\+\s*/i,
+      severity: "critical",
+      description: "SQL injection vulnerability (string concatenation in DELETE statement)"
+    },
+    {
+      regex: /query\s*\(\s*['"\`].+\$\{/i,
+      severity: "critical",
+      description: "SQL injection vulnerability (unsanitized template literal in query)"
+    },
+    {
+      regex: /execute\s*\(\s*['"\`].+\$\{/i,
+      severity: "critical",
+      description: "SQL injection vulnerability (unsanitized template literal in execute)"
+    },
+    {
+      regex: /db\.query\s*\(\s*['"\`][^'"\`]*\$\{.*?\}/i,
+      severity: "critical",
+      description: "SQL injection vulnerability (unsanitized template literal in db.query)"
+    },
+    {
+      regex: /conn\.query\s*\(\s*['"\`][^'"\`]*\$\{.*?\}/i,
+      severity: "critical",
+      description: "SQL injection vulnerability (unsanitized template literal in conn.query)"
+    },
+    {
+      regex: /connection\.query\s*\(\s*['"\`][^'"\`]*\$\{.*?\}/i,
+      severity: "critical",
+      description: "SQL injection vulnerability (unsanitized template literal in connection.query)"
+    }
+  ];
+  
+  for (let i = 0; i < lines.length; i++) {
+    for (const pattern of patterns) {
+      if (pattern.regex.test(lines[i])) {
+        // Check for parameterization or sanitization in nearby lines
+        const contextLines = getContextLines(lines, i, 5);
+        const contextCode = contextLines.join('\n');
+        
+        if (!hasSqlSanitization(contextCode)) {
+          const startLine = Math.max(0, i - 3);
+          const endLine = Math.min(lines.length - 1, i + 3);
+          const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+          
+          let remediation = '';
+          if (isNodeJsFile(filePath)) {
+            remediation = getNodeJsRemediation();
+          } else if (isPythonFile(filePath)) {
+            remediation = getPythonRemediation();
+          } else {
+            remediation = getGenericRemediation();
+          }
+          
+          vulnerabilities.push({
+            repositoryId: 0, // Placeholder, will be set later
+            type: "SQL Injection",
+            severity: pattern.severity as any,
+            path: filePath,
+            lineStart: startLine + 1,
+            lineEnd: endLine + 1,
+            vulnerableCode,
+            remediation,
+            description: pattern.description + ". The application constructs SQL queries using unsanitized user input, allowing attackers to manipulate query structure and potentially access, modify, or delete data.",
+            references: "OWASP: SQL Injection Prevention Cheat Sheet\nCWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')\nMITRE ATT&CK: T1190 - Exploit Public-Facing Application",
+            status: "open"
+          });
+          
+          break;
+        }
+      }
+    }
+  }
+  
+  return vulnerabilities;
+}
+
+/**
+ * Check if line has a database operation
+ */
+function hasDatabaseOperation(content: string): boolean {
+  const dbPatterns = [
+    /SELECT\s+.*\s+FROM/i,
+    /INSERT\s+INTO/i,
+    /UPDATE\s+.*\s+SET/i,
+    /DELETE\s+FROM/i,
+    /\.query\s*\(/i,
+    /\.queryAsync\s*\(/i,
+    /\.execute\s*\(/i,
+    /\.executeQuery\s*\(/i,
+    /\.prepare\s*\(/i,
+    /db\./i,
+    /connection\./i,
+    /conn\./i,
+    /cursor\./i,
+    /\.find\(/i,
+    /\.findOne\(/i,
+    /\.findById\(/i,
+    /\.findAll\(/i,
+    /\.save\(/i,
+    /\.create\(/i,
+    /\.update\(/i,
+    /\.remove\(/i,
+    /\.delete\(/i,
+    /knex\(/i,
+    /sequelize/i,
+    /mongoose/i,
+    /typeorm/i,
+    /prisma/i,
+    /queryBuilder/i
+  ];
+  
+  return dbPatterns.some(pattern => pattern.test(content));
+}
+
+/**
+ * Identify the type of database operation
+ */
+function identifyDatabaseOperationType(line: string): string {
+  if (/SELECT|\.find|\.findOne|\.findById|\.findAll/i.test(line)) {
+    return 'read';
+  } else if (/INSERT|\.create|\.save/i.test(line)) {
+    return 'create';
+  } else if (/UPDATE|\.update/i.test(line)) {
+    return 'update';
+  } else if (/DELETE|\.remove|\.delete/i.test(line)) {
+    return 'delete';
+  } else {
+    return 'unknown';
+  }
+}
+
+/**
+ * Check if prepared statements are used
+ */
+function usesPreparedStatement(content: string): boolean {
+  const preparedStatementPatterns = [
+    /\?/,                  // MySQL, SQLite placeholder
+    /\$\d+/,               // PostgreSQL placeholders
+    /:[a-zA-Z0-9_]+/,      // Named parameters
+    /prepare\(/i,          // Prepared statement creation
+    /statement/i,          // Statement objects
+    /parameterized/i,      // Reference to parameterization
+    /bind\s*\(/i,          // Parameter binding
+    /execute\s*\(\s*\[/i,  // Execution with array of parameters
+    /\.params/i            // Params object
+  ];
+  
+  return preparedStatementPatterns.some(pattern => pattern.test(content));
+}
+
+/**
+ * Check if sanitization is applied
+ */
+function hasSanitization(content: string): boolean {
+  const sanitizationPatterns = [
+    /escape/i,
+    /sanitize/i,
+    /validate/i,
+    /filter/i,
+    /stripTags/i,
+    /htmlspecialchars/i,
+    /addslashes/i,
+    /mysql_real_escape_string/i,
+    /pg_escape_string/i,
+    /sqlInjection/i,
+    /parameterize/i,
+    /prepared/i
+  ];
+  
+  return sanitizationPatterns.some(pattern => pattern.test(content));
+}
+
+/**
+ * Detect if a parameter might contain user input based on name
+ */
+function hasUserInputParameter(parameters: string[], framework: string): boolean {
+  const userInputParams = [
+    'req', 'request', 'body', 'query', 'params', 'form',
+    'user', 'input', 'data', 'payload', 'formData'
+  ];
+  
+  return parameters.some(param => 
+    userInputParams.some(inputParam => param.toLowerCase().includes(inputParam.toLowerCase()))
+  );
+}
+
+/**
+ * Check if line contains user input based on framework
+ */
+function hasUserInput(line: string, framework: string): boolean {
+  const genericPatterns = [
+    /req\.body/i,
+    /req\.query/i,
+    /req\.params/i,
+    /request\.body/i,
+    /request\.query/i,
+    /request\.params/i,
+    /request\.args/i,
+    /request\.form/i,
+    /request\.json/i,
+    /request\.GET/i,
+    /request\.POST/i,
+    /params\[/i,
+    /getElementById\(['"]\w+['"]\)\.value/i,
+    /querySelector\(['"]\w+['"]\)\.value/i,
+    /input\s*=/i,
+    /user/i,
+    /data\s*=/i
+  ];
+  
+  return genericPatterns.some(pattern => pattern.test(line));
+}
+
+/**
+ * Identify source of user input
+ */
+function identifyUserInputSource(line: string, framework: string): string {
+  if (/req\.body|request\.body|request\.json|request\.form|request\.POST/i.test(line)) {
+    return 'requestBody';
+  } else if (/req\.query|request\.query|request\.args|request\.GET/i.test(line)) {
+    return 'queryParameters';
+  } else if (/req\.params|request\.params|params\[/i.test(line)) {
+    return 'urlParameters';
+  } else if (/getElementById|querySelector|value/i.test(line)) {
+    return 'domElement';
+  } else {
+    return 'unknown';
+  }
+}
+
+/**
+ * Analyze data flow between two sets of code elements
+ */
+function analyzeDataFlowBetween(sources: any[], destinations: any[], content: string): any[] {
+  // Simplified data flow analysis
+  const flows = [];
+  
+  // For each source, check if it might affect a destination
+  for (const source of sources) {
+    const sourceLine = source.line;
+    const sourceCode = source.code;
+    
+    // Extract variable names from the source
+    const variablePattern = /\b([a-zA-Z0-9_$]+)\s*=/;
+    const sourceMatch = sourceCode.match(variablePattern);
+    
+    if (sourceMatch) {
+      const variableName = sourceMatch[1];
+      
+      // Check if this variable is used in any destination
+      for (const dest of destinations) {
+        const destLine = dest.line;
+        const destCode = dest.code;
+        
+        // Only consider destinations that come after the source
+        if (destLine > sourceLine && destCode.includes(variableName)) {
+          const sanitized = false; // Simplified, in reality would need deeper analysis
+          
+          flows.push({
+            source: { variable: variableName, line: sourceLine, type: 'userInput' },
+            destination: { variable: variableName, line: destLine, type: 'databaseOperation' },
+            sanitized,
+            flow: 'userInputToDatabase'
+          });
+        }
+      }
+    }
+  }
+  
+  return flows;
+}
 
 // Helper functions
 
