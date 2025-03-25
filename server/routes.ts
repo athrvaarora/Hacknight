@@ -127,33 +127,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const repository = await storage.createRepository(newRepo);
       
-      // Start analysis process (this would normally trigger an actual process)
-      setTimeout(async () => {
-        await storage.updateRepository(repository.id, { status: "analyzing" });
-        
-        // After some time, update to complete
-        setTimeout(async () => {
-          await storage.updateRepository(repository.id, { status: "complete" });
-          
-          // Create mock sandbox deployment
-          await storage.createSandboxDeployment({
-            repositoryId: repository.id,
-            status: "running",
-            logs: "Cloning repository...\nInstalling dependencies...\nStarting application...\nApplication running at port 8000",
-          });
-          
-          // Create mock vulnerabilities
-          for (const vuln of MOCK_VULNERABILITIES) {
-            await storage.createVulnerability({
-              ...vuln,
-              repositoryId: repository.id
-            });
-          }
-        }, 15000);
-      }, 5000);
+      // Start repository analysis in the background
+      setImmediate(async () => {
+        try {
+          await githubAnalyzer.analyzeRepository(repository);
+        } catch (error) {
+          console.error("Error during repository analysis:", error);
+          await storage.updateRepository(repository.id, { status: "failed" });
+        }
+      });
       
       return res.status(201).json(repository);
     } catch (error) {
+      console.error("Error creating repository:", error);
       return res.status(500).json({ message: "Failed to create repository analysis" });
     }
   });
@@ -183,6 +169,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.json(sandbox);
     } catch (error) {
       return res.status(500).json({ message: "Failed to fetch sandbox deployment" });
+    }
+  });
+  
+  // Simulate attack on a vulnerability in sandbox
+  app.post("/api/sandbox/:sandboxId/attack/:vulnerabilityId", async (req, res) => {
+    try {
+      const sandboxId = parseInt(req.params.sandboxId);
+      const vulnerabilityId = parseInt(req.params.vulnerabilityId);
+      
+      // Check if sandbox exists
+      const sandbox = await storage.getSandbox(sandboxId);
+      if (!sandbox) {
+        return res.status(404).json({ message: "Sandbox deployment not found" });
+      }
+      
+      // Check if vulnerability exists
+      const vulnerability = await storage.getVulnerability(vulnerabilityId);
+      if (!vulnerability) {
+        return res.status(404).json({ message: "Vulnerability not found" });
+      }
+      
+      // Simulate the attack
+      const attackResults = await sandboxService.simulateAttack(sandboxId, vulnerabilityId);
+      
+      return res.json({ 
+        success: true, 
+        results: attackResults,
+        vulnerability
+      });
+    } catch (error) {
+      console.error("Error simulating attack:", error);
+      return res.status(500).json({ message: "Failed to simulate attack" });
     }
   });
   

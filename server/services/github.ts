@@ -1,121 +1,131 @@
 import axios from "axios";
-import { Repository, Vulnerability, InsertVulnerability } from "@shared/schema";
+import { Repository, InsertVulnerability } from "@shared/schema";
 import { storage } from "../storage";
 
-// GitHub API client with authentication
+// Create GitHub API client with appropriate headers
 const githubClient = axios.create({
   baseURL: "https://api.github.com",
   headers: {
-    Authorization: `token ${process.env.GITHUB_API_KEY}`,
     Accept: "application/vnd.github.v3+json",
-  },
+    Authorization: `token ${process.env.GITHUB_API_KEY}`
+  }
 });
 
-// Common vulnerability patterns to search for in code
+// Vulnerability patterns to detect in code
 const vulnerabilityPatterns = [
   {
     type: "SQL Injection",
     severity: "critical",
     patterns: [
-      /SELECT\s+.*\s+FROM\s+.*\s+WHERE\s+.*=\s*[\$\{`'"].*[\$\}`'"]/i,
-      /db\.query\(.*\$\{.*\}/i,
-      /execute\(.*\+.*\)/i,
+      /SELECT.*FROM.*WHERE.*=\s*['"`]?\s*\$\{.*\}\s*['"`]?/i,
+      /db\.query\(`.*\$\{.*\}.*`\)/i,
+      /sql\s*=\s*['"`].*\$\{.*\}.*['"`]/i,
+      /connection\.query\(['"`].*\$\{.*\}.*['"`]/i
     ],
-    description: "SQL injection vulnerability detected. User input is directly concatenated into SQL queries, allowing attackers to manipulate the query structure.",
-    remediation: "Use parameterized queries or prepared statements to ensure user input is treated as data, not executable code."
+    description: "SQL injection vulnerabilities occur when user input is concatenated directly into SQL queries, potentially allowing attackers to manipulate the query structure and access unauthorized data.",
+    remediation: "Use parameterized queries or prepared statements instead of string concatenation. This ensures that user input is properly escaped and treated as data, not executable code."
   },
   {
     type: "Cross-Site Scripting (XSS)",
     severity: "moderate",
     patterns: [
-      /innerHTML\s*=\s*.*[^escapeHTML]/i,
+      /innerHTML\s*=.*\$\{/i,
+      /innerHTML\s*=.*(?:user|input|form|parameter)/i,
+      /document\.write\(.*\$\{/i,
       /<%-(.*?)%>/i,
-      /dangerouslySetInnerHTML/i,
-      /document\.write\(/i,
+      /dangerouslySetInnerHTML.*__html.*\$\{/i
     ],
-    description: "Cross-site scripting vulnerability detected. User input is rendered directly in HTML without proper sanitization.",
-    remediation: "Always sanitize user input before rendering it as HTML. Use library functions to escape HTML entities or sanitize content."
+    description: "Cross-Site Scripting vulnerabilities allow attackers to inject client-side scripts into web pages viewed by other users, potentially stealing session data or performing actions on behalf of the victim.",
+    remediation: "Always sanitize and validate user inputs. Use content security policies and contextual output encoding. In React, avoid dangerouslySetInnerHTML. In template engines, use the escape syntax (e.g., <%= instead of <%- in EJS)."
   },
   {
     type: "Insecure Authentication",
     severity: "critical",
     patterns: [
       /password\s*===?\s*/i,
-      /crypto\.createHash\(['"](md5|sha1)['"]\)/i,
+      /user\.password\s*===?\s*req\.body\.password/i,
+      /if\s*\([^)]*password\s*===?\s*[^)]*\)/i,
+      /\bcrypto\.createHash\b/i
     ],
-    description: "Insecure authentication detected. Passwords are being compared directly or using weak hashing algorithms.",
-    remediation: "Use secure password hashing functions like bcrypt, argon2, or pbkdf2 with sufficient iterations."
+    description: "Insecure authentication implementations, such as plain text password comparisons or weak hashing algorithms, can lead to credential compromise.",
+    remediation: "Use secure password hashing with bcrypt or Argon2. Never store or compare passwords in plaintext. Implement proper salting and use secure, time-constant comparison functions."
   },
   {
     type: "Path Traversal",
     severity: "critical",
     patterns: [
-      /fs\.(readFile|writeFile|createReadStream|createWriteStream)\s*\(\s*.*\+\s*/i,
-      /path\.join\s*\(\s*.*\+\s*/i,
+      /fs\.readFile\(['"`].*\$\{.*\}.*['"`]/i,
+      /fs\.readFileSync\(['"`].*\$\{.*\}.*['"`]/i,
+      /fs\.createReadStream\(['"`].*\$\{.*\}.*['"`]/i,
+      /require\(['"`].*\$\{.*\}.*['"`]\)/i
     ],
-    description: "Path traversal vulnerability detected. User input is directly used in file system operations.",
-    remediation: "Validate and sanitize file paths. Use path.resolve and check that the resulting path is within the intended directory."
+    description: "Path traversal vulnerabilities allow attackers to access files and directories outside of the intended directory by manipulating file paths (e.g., using '../' sequences).",
+    remediation: "Validate and sanitize file paths. Use path.normalize() and check that paths are within allowed directories. Consider using a whitelist of allowed files or implementing a file access abstraction layer."
   },
   {
     type: "Insecure Deserialization",
     severity: "critical",
     patterns: [
-      /eval\s*\(/i,
-      /JSON\.parse\s*\(\s*.*\)/i,
-      /unserialize\s*\(/i,
+      /JSON\.parse\(.*(?:user|input|form|parameter)/i,
+      /eval\(.*JSON\.stringify/i,
+      /eval\(.*\$\{/i,
+      /require\(['"]serialize-javascript['"]\)/i
     ],
-    description: "Insecure deserialization vulnerability detected. Untrusted data is being deserialized without validation.",
-    remediation: "Validate all serialized data before deserializing. Consider using safer alternatives like JSON.parse with a reviver function."
+    description: "Insecure deserialization vulnerabilities occur when untrusted data is deserialized, potentially allowing attackers to execute arbitrary code or manipulate application logic.",
+    remediation: "Validate and sanitize data before deserialization. Use safer alternatives like JSON.parse with schema validation. Avoid serializing sensitive data and never deserialize data from untrusted sources without verification."
   },
   {
     type: "Insecure Direct Object Reference",
     severity: "moderate",
     patterns: [
-      /findById\s*\(\s*req\.params/i,
-      /Model\.findOne\s*\(\s*\{\s*_id\s*:\s*req/i,
+      /app\.get\(['"`]\/api\/user\/\$\{.*\}['"`]/i,
+      /app\.get\(['"`].*:id.*['"`].*\{(?:[^}]*)\}/i,
+      /router\.get\(['"`]\/user\/\$\{.*\}['"`]/i
     ],
-    description: "Insecure direct object reference vulnerability detected. User-supplied identifiers are used to access objects without authorization checks.",
-    remediation: "Implement proper access control checks to ensure the user has permission to access the requested resource."
+    description: "Insecure Direct Object References occur when an application exposes references to internal implementation objects without proper access control checks.",
+    remediation: "Implement proper authorization checks before accessing objects. Use indirect references that are mapped on the server-side to actual resources. Validate that the current user has permission to access the requested resource."
   },
   {
     type: "Broken Access Control",
-    severity: "moderate",
+    severity: "critical",
     patterns: [
-      /if\s*\(\s*user\.role\s*===?\s*['"](admin|superuser)['"]/i,
-      /isAdmin\s*=\s*true/i,
+      /router\.get\(['"`]\/admin.*['"`].*\{(?!.*(?:isAdmin|authorize|authenticate)).*\}/i,
+      /if\s*\(req\.user\.role\s*===?\s*['"`]admin['"`]\)/i
     ],
-    description: "Potential broken access control detected. Access control logic might be insufficient or bypassed.",
-    remediation: "Implement robust access control checks at every entry point. Use role-based access control and validate permissions server-side."
+    description: "Broken access control vulnerabilities occur when user permissions and authentication are not properly enforced, allowing unauthorized actions.",
+    remediation: "Implement consistent access control mechanisms across the application. Use role-based access control and enforce it on the server side. Deny access by default and implement proper session management."
   },
   {
     type: "Insecure Configuration",
-    severity: "low",
+    severity: "moderate",
     patterns: [
-      /SECRET|API_KEY|PASSWORD|CREDENTIAL/i,
-      /process\.env\..*key/i,
+      /password\s*:|apiKey\s*:|secret\s*:|APIKEY\s*:|PASSWORD\s*:/i,
+      /const\s+(?:apiKey|password|secret)\s*=\s*['"`].*['"`]/i,
+      /process\.env\..*(?:KEY|PASSWORD|SECRET)/i
     ],
-    description: "Potential insecure configuration detected. Sensitive configuration might be hardcoded or improperly managed.",
-    remediation: "Use environment variables for sensitive configuration. Never hardcode secrets in source code."
+    description: "Insecure configuration issues include hardcoded credentials, exposed API keys, and insufficient security controls in the production environment.",
+    remediation: "Use environment variables for all secrets and credentials. Implement proper configuration management with different profiles for development and production. Audit and rotate secrets regularly."
   },
   {
     type: "Cross-Site Request Forgery (CSRF)",
     severity: "moderate",
     patterns: [
-      /app\.use\(session\(\{.*?resave:\s*true/i,
-      /app\.use\(session\(\{.*?saveUninitialized:\s*true/i,
+      /app\.use\(bodyParser\.json\(\)\)(?!.*csrf)/i,
+      /form.*action.*method=['"`]post['"`](?!.*csrf)/i,
+      /axios\.post\((?!.*csrfToken)/i
     ],
-    description: "Potential CSRF vulnerability detected. Session configuration might not provide adequate protection against CSRF attacks.",
-    remediation: "Implement CSRF tokens for all state-changing operations. Use a CSRF protection middleware."
+    description: "CSRF vulnerabilities allow attackers to trick users into performing unwanted actions on authenticated applications, potentially leading to unauthorized data modification.",
+    remediation: "Implement anti-CSRF tokens in all forms and for API requests. Use the SameSite cookie attribute and verify the Origin/Referer headers for sensitive actions. Consider implementing a CSRF protection middleware."
   },
   {
     type: "Server-Side Request Forgery (SSRF)",
     severity: "critical",
     patterns: [
-      /https?\.get\s*\(\s*.*\)/i,
-      /axios\.get\s*\(\s*.*\)/i,
-      /fetch\s*\(\s*.*\)/i,
+      /axios\.get\(['"`]\s*\$\{.*\}.*['"`]\)/i,
+      /fetch\(['"`]\s*\$\{.*\}.*['"`]\)/i,
+      /https?\.request\(['"`]\s*\$\{.*\}.*['"`]\)/i
     ],
-    description: "Potential SSRF vulnerability detected. User input might influence server-side requests.",
+    description: "SSRF vulnerabilities allow attackers to induce server-side applications to make HTTP requests to arbitrary domains, potentially accessing internal services or leaking sensitive information.",
     remediation: "Validate and whitelist allowed URLs for server-side requests. Use a URL parser to check scheme, host, and port."
   }
 ];
@@ -160,12 +170,8 @@ export class GitHubAnalyzer {
         await storage.createVulnerability(vuln);
       }
       
-      // Create sandbox deployment
-      await storage.createSandboxDeployment({
-        repositoryId: repository.id,
-        status: "running",
-        logs: "Cloning repository...\nInstalling dependencies...\nStarting application...\nApplication running at port 8000",
-      });
+      // Deploy to sandbox
+      await sandboxService.deployRepository(repository);
       
       // Update repository status to complete
       await storage.updateRepository(repository.id, { status: "complete" });
@@ -299,14 +305,15 @@ export class GitHubAnalyzer {
             vulnerabilities.push({
               repositoryId,
               type: pattern.type,
-              severity: pattern.severity,
+              severity: pattern.severity as 'critical' | 'moderate' | 'low',
               path: filePath,
               lineStart: startLine + 1,
               lineEnd: endLine + 1,
               vulnerableCode,
               remediation: this.generateRemediation(pattern.type, vulnerableCode),
               description: pattern.description,
-              references: vulnerabilityReferences[pattern.type] || null
+              references: vulnerabilityReferences[pattern.type] || null,
+              status: 'open'
             });
             
             // Skip to the next pattern after finding a vulnerability
@@ -366,4 +373,5 @@ export class GitHubAnalyzer {
   }
 }
 
+import { sandboxService } from "./sandbox";
 export const githubAnalyzer = new GitHubAnalyzer();

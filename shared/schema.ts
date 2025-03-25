@@ -66,6 +66,7 @@ export const insertVulnerabilitySchema = createInsertSchema(vulnerabilities).pic
   remediation: true,
   description: true,
   references: true,
+  status: true,
 });
 
 export const insertSandboxDeploymentSchema = createInsertSchema(sandboxDeployments).pick({
