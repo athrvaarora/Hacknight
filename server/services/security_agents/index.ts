@@ -5,6 +5,11 @@ import { LdapInjectionAgent } from './ldap-injection';
 import { TemplateInjectionAgent } from './template-injection';
 import { GraphQLVulnerabilityAgent } from './graphql-vulnerability';
 import { APIRateLimitAgent } from './api-rate-limit';
+import { SqlInjectionAgent } from './sql-injection';
+import { XssDetectionAgent } from './xss-detection';
+import { InsecureDeserializationAgent } from './insecure-deserialization';
+import { SsrfDetectionAgent } from './ssrf-detection';
+import { JwtSecurityAgent } from './jwt-security';
 
 export const securityAgents = [
   HostHeaderInjectionAgent,
@@ -13,5 +18,10 @@ export const securityAgents = [
   LdapInjectionAgent,
   TemplateInjectionAgent,
   GraphQLVulnerabilityAgent,
-  APIRateLimitAgent
+  APIRateLimitAgent,
+  SqlInjectionAgent,
+  XssDetectionAgent,
+  InsecureDeserializationAgent,
+  SsrfDetectionAgent,
+  JwtSecurityAgent
 ];
