@@ -61,7 +61,7 @@ export const PathTraversalAgent: AnalysisAgent = {
                 lineStart: Math.max(1, lineNumber - 5),
                 lineEnd: Math.min(lines.length, lineNumber + 5),
                 vulnerableCode,
-                remediation: getRemediation(filePath),
+                remediation: aiAnalysis.remediation || getRemediation(filePath),
                 description: `Path traversal vulnerability detected. ${aiAnalysis.explanation}`,
                 references: 'https://owasp.org/www-community/attacks/Path_Traversal',
                 status: 'open'

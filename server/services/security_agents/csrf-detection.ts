@@ -55,7 +55,7 @@ export const CsrfDetectionAgent: AnalysisAgent = {
             lineStart: Math.max(1, lineNumber - 5),
             lineEnd: Math.min(lines.length, lineNumber + 5),
             vulnerableCode,
-            remediation: getCsrfRemediation(filePath),
+            remediation: aiAnalysis.remediation || getCsrfRemediation(filePath),
             description: `${issue.type} CSRF vulnerability detected. ${aiAnalysis.explanation}`,
             references: 'https://owasp.org/www-community/attacks/csrf',
             status: 'open'

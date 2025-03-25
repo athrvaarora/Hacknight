@@ -57,7 +57,7 @@ export const CommandInjectionAgent: AnalysisAgent = {
                   lineStart: lineNumber - 3 > 0 ? lineNumber - 3 : 1,
                   lineEnd: lineNumber + 3 < lines.length ? lineNumber + 3 : lines.length,
                   vulnerableCode,
-                  remediation: getRemediation(filePath),
+                  remediation: aiAnalysis.remediation || getRemediation(filePath),
                   description: `Command injection vulnerability detected. ${aiAnalysis.explanation}`,
                   references: 'https://owasp.org/www-community/attacks/Command_Injection',
                   status: 'open'

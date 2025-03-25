@@ -64,7 +64,7 @@ export const NoSqlInjectionAgent: AnalysisAgent = {
                 lineStart: Math.max(1, lineNumber - 5),
                 lineEnd: Math.min(lines.length, lineNumber + 5),
                 vulnerableCode,
-                remediation: getNoSqlRemediation(filePath),
+                remediation: aiAnalysis.remediation || getNoSqlRemediation(filePath),
                 description: `NoSQL injection vulnerability detected. ${aiAnalysis.explanation}`,
                 references: 'https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/07-Input_Validation_Testing/05.6-Testing_for_NoSQL_Injection',
                 status: 'open'
