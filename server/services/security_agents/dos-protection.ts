@@ -2014,42 +2014,44 @@ Best practices for timer management:
    - Clear them in appropriate lifecycle methods (componentWillUnmount, etc.)
 4. In functional components with hooks, clear timers in effect cleanup functions
 5. Consider implementing a timer registry for complex applications:
-   ```javascript
-   class TimerRegistry {
-     constructor() {
-       this.timers = new Set();
-     }
-     
-     setTimeout(callback, delay) {
-       const id = setTimeout(() => {
-         this.timers.delete(id);
-         callback();
-       }, delay);
-       this.timers.add(id);
-       return id;
-     }
-     
-     setInterval(callback, delay) {
-       const id = setInterval(callback, delay);
-       this.timers.add(id);
-       return id;
-     }
-     
-     clearTimer(id) {
-       clearTimeout(id);
-       clearInterval(id);
-       this.timers.delete(id);
-     }
-     
-     clearAll() {
-       this.timers.forEach(id => {
-         clearTimeout(id);
-         clearInterval(id);
-       });
-       this.timers.clear();
-     }
-   }
-   ```
+
+Example timer registry implementation:
+const timerRegistryExample = `
+class TimerRegistry {
+  constructor() {
+    this.timers = new Set();
+  }
+  
+  setTimeout(callback, delay) {
+    const id = setTimeout(() => {
+      this.timers.delete(id);
+      callback();
+    }, delay);
+    this.timers.add(id);
+    return id;
+  }
+  
+  setInterval(callback, delay) {
+    const id = setInterval(callback, delay);
+    this.timers.add(id);
+    return id;
+  }
+  
+  clearTimer(id) {
+    clearTimeout(id);
+    clearInterval(id);
+    this.timers.delete(id);
+  }
+  
+  clearAll() {
+    this.timers.forEach(id => {
+      clearTimeout(id);
+      clearInterval(id);
+    });
+    this.timers.clear();
+  }
+}
+`;
 6. For long-running apps, consider using timer libraries with additional features:
    - Debouncing and throttling
    - Pause and resume functionality

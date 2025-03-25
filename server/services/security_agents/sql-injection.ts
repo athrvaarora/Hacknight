@@ -295,7 +295,14 @@ function analyzeDataFlow(codeStructure: any) {
   });
   
   // Identify data flow paths from user input to database operations
-  const flowPaths = [];
+  interface FlowPath {
+    source: { variable: string; line: number; type: string };
+    destination: { variable: string; line: number; type: string };
+    sanitized: boolean;
+    flow: string;
+  }
+  
+  const flowPaths: FlowPath[] = [];
   
   for (const assignment of variableAssignments) {
     if (assignment.isUserInput) {

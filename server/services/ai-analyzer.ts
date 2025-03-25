@@ -1,16 +1,14 @@
-import { OpenAI } from 'openai';
+import axios from 'axios';
 
 /**
  * AI-powered code analysis service
  * Provides contextual code analysis using OpenAI API
  */
 export class AIAnalyzer {
-  private openai: OpenAI;
+  private apiKey: string | undefined;
   
   constructor() {
-    this.openai = new OpenAI({
-      apiKey: process.env.OPENAI_API_KEY
-    });
+    this.apiKey = process.env.OPENAI_API_KEY;
   }
   
   /**
@@ -35,25 +33,40 @@ export class AIAnalyzer {
     remediation?: string;
   }> {
     try {
+      // Verify API key is available
+      if (!this.apiKey) {
+        throw new Error("OpenAI API key is not configured");
+      }
+      
       // Create a prompt for the AI to analyze the code
       const prompt = this.createAnalysisPrompt(code, filePath, vulnerabilityType, context);
       
-      // Call OpenAI API
-      const response = await this.openai.chat.completions.create({
-        model: "gpt-3.5-turbo",
-        messages: [
-          { 
-            role: "system", 
-            content: "You are a security expert analyzing code for vulnerabilities. Provide concise, accurate assessments focusing only on real security issues with high confidence. Format your response as JSON with the following structure: {\"isVulnerable\": boolean, \"confidence\": number between 0-1, \"explanation\": string, \"vulnerableLines\": array of line numbers, \"remediation\": string with code example}."
-          },
-          { role: "user", content: prompt }
-        ],
-        response_format: { type: "json_object" },
-        temperature: 0.2,
-      });
+      // Call OpenAI API using axios
+      const response = await axios.post(
+        'https://api.openai.com/v1/chat/completions',
+        {
+          model: "gpt-3.5-turbo",
+          messages: [
+            { 
+              role: "system", 
+              content: "You are a security expert analyzing code for vulnerabilities. Provide concise, accurate assessments focusing only on real security issues with high confidence. Format your response as JSON with the following structure: {\"isVulnerable\": boolean, \"confidence\": number between 0-1, \"explanation\": string, \"vulnerableLines\": array of line numbers, \"remediation\": string with code example}."
+            },
+            { role: "user", content: prompt }
+          ],
+          response_format: { type: "json_object" },
+          temperature: 0.2,
+        },
+        {
+          headers: {
+            'Authorization': `Bearer ${this.apiKey}`,
+            'Content-Type': 'application/json'
+          }
+        }
+      );
       
-      // Parse the response
-      const content = response.choices[0]?.message?.content || "{}";
+      // Parse the response from axios format
+      const responseData = response.data;
+      const content = responseData.choices[0]?.message?.content || "{}";
       const result = JSON.parse(content);
       
       return {

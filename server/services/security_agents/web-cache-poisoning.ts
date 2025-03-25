@@ -242,7 +242,7 @@ function detectCacheHeaderIssues(lines: string[], filePath: string): InsertVulne
     for (const pattern of patterns) {
       if (pattern.regex.test(lines[i])) {
         // For Vary header pattern, check if it's missing important headers
-        if ('missingHeaders' in pattern) {
+        if ('missingHeaders' in pattern && pattern.missingHeaders) {
           const varyMatch = lines[i].match(/vary\s*:\s*["']?([^"']*)["']?/i);
           if (varyMatch && varyMatch[1] && pattern.missingHeaders.test(varyMatch[1])) {
             continue; // Important headers are present, not vulnerable

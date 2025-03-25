@@ -1,0 +1,73 @@
+Advanced Attack Simulations (Entire Category)
+•	Controlled DoS Testing (with appropriate safeguards)
+•	HTTP Request Smuggling
+•	Web Cache Poisoning
+•	Host Header Injection
+•	DNS Security Testing
+2. Select Client-Side Tests
+•	Postmessage Security testing wasn't explicitly mentioned in the MVP description
+3. Advanced Infrastructure Testing
+•	Subdomain Enumeration and Takeover capabilities
+4. Enhanced Analysis Features
+•	Statistical Anomaly Detection for identifying unusual patterns in application behavior
+•	Custom Risk Scoring with business context beyond CVSS scores
+•	Code-Path Tracing with line-by-line code references
+•	Dependency Vulnerability Mapping for third-party component analysis
+•	Attack-Chain Visualization showing how vulnerabilities can be chained together
+5. Advanced Compliance Mapping
+•	MITRE ATT&CK Framework Correlation
+•	ISO 27001 Controls Mapping
+•	Detailed mapping for some regulatory frameworks beyond basic OWASP and PCI
+6. Advanced Technical Capabilities
+•	Distributed Scanning Capability for performance
+•	Machine Learning-based Vulnerability Prediction
+•	Custom Payload Generation for target specifics
+7. Specialized Security Features
+•	Legal Disclaimer and Consent Verification
+•	Data Handling Compliance Features
+•	IP Allowlisting and Scope Restriction
+
+1.	Injection Vulnerabilities 
+o	SQL Injection (blind, error-based, time-based, UNION-based)
+o	Command Injection
+o	LDAP Injection
+o	NoSQL Injection
+o	Template Injection
+2.	Client-Side Attacks 
+o	Cross-Site Scripting (reflected, stored, DOM-based)
+o	Cross-Site Request Forgery
+o	Clickjacking
+o	DOM-based vulnerabilities
+o	Prototype pollution
+3.	Authentication & Authorization 
+o	Brute force resistance testing
+o	Session management flaws
+o	JWT token manipulation
+o	OAuth flow exploitation
+o	Insecure direct object references (IDOR)
+o	Role-based access control bypass attempts
+4.	Server-Side Vulnerabilities 
+o	Remote code execution
+o	Local/remote file inclusion
+o	Server-side request forgery (SSRF)
+o	XML external entity (XXE) attacks
+o	Deserialization vulnerabilities
+o	Path traversal
+5.	API Security 
+o	REST endpoint enumeration and testing
+o	GraphQL introspection and exploitation
+o	Parameter tampering
+o	Rate limiting bypass attempts
+o	Improper access controls
+6.	Infrastructure Testing 
+o	SSL/TLS configuration analysis
+o	HTTP security header assessment
+o	Open port discovery
+o	Default credential checking
+o	Service version identification
+Sandboxed Execution
+All tests run in an isolated environment to prevent unintended consequences:
+•	Containerized testing environment using Docker
+•	Rate limiting and anti-DoS safeguards
+•	Configurable throttling to prevent service disruption
+•	Clear scope definition and adherence

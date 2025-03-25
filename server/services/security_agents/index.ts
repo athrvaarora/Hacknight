@@ -10,6 +10,9 @@ import { XssDetectionAgent } from './xss-detection';
 import { InsecureDeserializationAgent } from './insecure-deserialization';
 import { SsrfDetectionAgent } from './ssrf-detection';
 import { JwtSecurityAgent } from './jwt-security';
+import { DoSProtectionAgent } from './dos-protection';
+import { WebCachePoisoningAgent } from './web-cache-poisoning';
+import { HttpRequestSmugglingAgent } from './http-request-smuggling';
 
 export const securityAgents = [
   HostHeaderInjectionAgent,
@@ -23,5 +26,8 @@ export const securityAgents = [
   XssDetectionAgent,
   InsecureDeserializationAgent,
   SsrfDetectionAgent,
-  JwtSecurityAgent
+  JwtSecurityAgent,
+  DoSProtectionAgent,
+  WebCachePoisoningAgent,
+  HttpRequestSmugglingAgent
 ];
