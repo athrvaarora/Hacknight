@@ -54,15 +54,15 @@ const Dashboard: React.FC = () => {
 
     switch (activeTab) {
       case 'overview':
-        return <Overview repository={repository} vulnerabilities={vulnerabilities} />;
+        return <Overview repository={repository!} vulnerabilities={vulnerabilities} />;
       case 'codeAnalysis':
-        return <CodeAnalysis repository={repository} vulnerabilities={vulnerabilities} />;
+        return <CodeAnalysis repository={repository!} vulnerabilities={vulnerabilities} />;
       case 'sandbox':
-        return <Sandbox repository={repository} sandbox={sandbox} vulnerabilities={vulnerabilities} />;
+        return <Sandbox repository={repository!} sandbox={sandbox} vulnerabilities={vulnerabilities} />;
       case 'vulnerabilities':
-        return <Vulnerabilities repository={repository} vulnerabilities={vulnerabilities} />;
+        return <Vulnerabilities repository={repository!} vulnerabilities={vulnerabilities} />;
       default:
-        return <Overview repository={repository} vulnerabilities={vulnerabilities} />;
+        return <Overview repository={repository!} vulnerabilities={vulnerabilities} />;
     }
   };
 
