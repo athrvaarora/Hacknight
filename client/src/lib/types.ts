@@ -50,3 +50,10 @@ export interface VulnerabilityStats {
 export interface GitHubRepoFormData {
   url: string;
 }
+
+// Attack simulation types
+export interface AttackSimulationResult {
+  success: boolean;
+  results: string;
+  vulnerability: Vulnerability;
+}

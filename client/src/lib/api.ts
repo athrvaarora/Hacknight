@@ -4,7 +4,8 @@ import type {
   Vulnerability, 
   SandboxDeployment, 
   VulnerabilityStats,
-  GitHubRepoFormData
+  GitHubRepoFormData,
+  AttackSimulationResult
 } from "./types";
 
 // Repository APIs
@@ -37,6 +38,11 @@ export async function updateVulnerabilityStatus(id: number, status: 'open' | 'in
 // Sandbox APIs
 export async function fetchSandboxDeployment(repositoryId: number): Promise<SandboxDeployment> {
   const response = await apiRequest("GET", `/api/repositories/${repositoryId}/sandbox`);
+  return response.json();
+}
+
+export async function simulateAttack(sandboxId: number, vulnerabilityId: number): Promise<AttackSimulationResult> {
+  const response = await apiRequest("POST", `/api/sandbox/${sandboxId}/attack/${vulnerabilityId}`);
   return response.json();
 }
 
