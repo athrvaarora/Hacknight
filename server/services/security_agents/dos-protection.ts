@@ -460,7 +460,40 @@ function detectInfiniteLoopVulnerabilities(lines: string[], filePath: string): I
 }
 
 /**
- * Detect ReDoS (Regular Expression Denial of Service) vulnerabilities
+ * Detect ReDoS (Regular Expression Denial of Service) vulnerabilities with AI analysis
+ */
+async function detectRegexDoSVulnerabilitiesWithAI(lines: string[], filePath: string, content: string): Promise<InsertVulnerability[]> {
+  const patternVulnerabilities = detectRegexDoSVulnerabilities(lines, filePath);
+  const enhancedVulnerabilities: InsertVulnerability[] = [];
+  
+  for (const vulnerability of patternVulnerabilities) {
+    try {
+      // Use AI to analyze and provide remediation
+      const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+        vulnerability.vulnerableCode,
+        filePath,
+        'dos',
+        'Analyzing for Regular Expression Denial of Service (ReDoS) vulnerabilities with catastrophic backtracking that could lead to CPU exhaustion'
+      );
+      
+      if (aiAnalysis.isVulnerable) {
+        enhancedVulnerabilities.push({
+          ...vulnerability,
+          remediation: aiAnalysis.remediation || getRegexDoSRemediation(filePath),
+          description: aiAnalysis.explanation || vulnerability.description
+        });
+      }
+    } catch (error) {
+      console.error("AI analysis failed for ReDoS detection:", error);
+      enhancedVulnerabilities.push(vulnerability);
+    }
+  }
+  
+  return enhancedVulnerabilities;
+}
+
+/**
+ * Pattern-based detection of ReDoS vulnerabilities (fallback method)
  */
 function detectRegexDoSVulnerabilities(lines: string[], filePath: string): InsertVulnerability[] {
   const vulnerabilities: InsertVulnerability[] = [];
@@ -535,7 +568,40 @@ function detectRegexDoSVulnerabilities(lines: string[], filePath: string): Inser
 }
 
 /**
- * Detect missing timeouts in network operations
+ * Detect missing timeouts in network operations with AI analysis
+ */
+async function detectMissingTimeoutsWithAI(lines: string[], filePath: string, content: string): Promise<InsertVulnerability[]> {
+  const patternVulnerabilities = detectMissingTimeouts(lines, filePath);
+  const enhancedVulnerabilities: InsertVulnerability[] = [];
+  
+  for (const vulnerability of patternVulnerabilities) {
+    try {
+      // Use AI to analyze and provide remediation
+      const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+        vulnerability.vulnerableCode,
+        filePath,
+        'dos',
+        'Analyzing for missing timeout configurations in network/database operations that could lead to connection pool exhaustion and Denial of Service'
+      );
+      
+      if (aiAnalysis.isVulnerable) {
+        enhancedVulnerabilities.push({
+          ...vulnerability,
+          remediation: aiAnalysis.remediation || getTimeoutRemediation(filePath, vulnerability.description),
+          description: aiAnalysis.explanation || vulnerability.description
+        });
+      }
+    } catch (error) {
+      console.error("AI analysis failed for missing timeout detection:", error);
+      enhancedVulnerabilities.push(vulnerability);
+    }
+  }
+  
+  return enhancedVulnerabilities;
+}
+
+/**
+ * Pattern-based detection of missing timeouts in network operations (fallback method)
  */
 function detectMissingTimeouts(lines: string[], filePath: string): InsertVulnerability[] {
   const vulnerabilities: InsertVulnerability[] = [];
@@ -592,7 +658,40 @@ function detectMissingTimeouts(lines: string[], filePath: string): InsertVulnera
 }
 
 /**
- * Detect potential memory leak vulnerabilities
+ * Detect memory leak vulnerabilities with AI analysis
+ */
+async function detectMemoryLeakVulnerabilitiesWithAI(lines: string[], filePath: string, content: string): Promise<InsertVulnerability[]> {
+  const patternVulnerabilities = detectMemoryLeakVulnerabilities(lines, filePath);
+  const enhancedVulnerabilities: InsertVulnerability[] = [];
+  
+  for (const vulnerability of patternVulnerabilities) {
+    try {
+      // Use AI to analyze and provide remediation
+      const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+        vulnerability.vulnerableCode,
+        filePath,
+        'dos',
+        'Analyzing for memory leak vulnerabilities related to unbounded caches, event listeners, or timer issues that could lead to memory exhaustion and Denial of Service'
+      );
+      
+      if (aiAnalysis.isVulnerable) {
+        enhancedVulnerabilities.push({
+          ...vulnerability,
+          remediation: aiAnalysis.remediation || getMemoryLeakRemediation(filePath, vulnerability.description),
+          description: aiAnalysis.explanation || vulnerability.description
+        });
+      }
+    } catch (error) {
+      console.error("AI analysis failed for memory leak detection:", error);
+      enhancedVulnerabilities.push(vulnerability);
+    }
+  }
+  
+  return enhancedVulnerabilities;
+}
+
+/**
+ * Pattern-based detection of memory leak vulnerabilities (fallback method)
  */
 function detectMemoryLeakVulnerabilities(lines: string[], filePath: string): InsertVulnerability[] {
   const vulnerabilities: InsertVulnerability[] = [];
