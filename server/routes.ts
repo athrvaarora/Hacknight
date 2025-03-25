@@ -3,6 +3,8 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { z } from "zod";
 import { githubUrlSchema, insertRepositorySchema } from "@shared/schema";
+import { githubAnalyzer } from "./services/github";
+import { sandboxService } from "./services/sandbox";
 
 // Mock vulnerability data for demonstration
 const MOCK_VULNERABILITIES = [
