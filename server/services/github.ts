@@ -221,6 +221,220 @@ If you must use user input in shell commands:
       
       return vulnerabilities;
     }
+  },
+  {
+    name: "InsecureAuthenticationAgent",
+    description: "Detects insecure authentication mechanisms",
+    analyzeFile: async (filePath: string, content: string) => {
+      const vulnerabilities: InsertVulnerability[] = [];
+      const lines = content.split('\n');
+      const patterns = [
+        /password\s*===?\s*/i,
+        /user\.password\s*===?\s*req\.body/i,
+        /credentials\.password\s*===?\s*/i,
+        /md5\(.*?password/i,
+        /createHash\(\s*["']md5["']/i,
+        /createHash\(\s*["']sha1["']/i,
+        /const\s+(?:secret|password|key)\s*=\s*["'`][^\s]+["'`]/i
+      ];
+      
+      for (let i = 0; i < lines.length; i++) {
+        for (const pattern of patterns) {
+          if (pattern.test(lines[i])) {
+            // Check if not using secure methods
+            if (!content.includes('bcrypt') && !content.includes('argon2') && 
+                !content.includes('pbkdf2') && !content.includes('scrypt')) {
+              
+              const startLine = Math.max(0, i - 2);
+              const endLine = Math.min(lines.length - 1, i + 2);
+              const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+              
+              const remediation = `Use secure password hashing algorithms and comparison methods:
+\`\`\`javascript
+// Instead of direct comparison:
+if (password === user.password)
+
+// Use secure hashing and comparison:
+const bcrypt = require('bcrypt');
+if (await bcrypt.compare(password, user.hashedPassword))
+\`\`\`
+
+Also avoid:
+- Storing passwords in plaintext
+- Using weak hashing algorithms like MD5 or SHA1
+- Using constant-time comparison for passwords`;
+              
+              vulnerabilities.push({
+                repositoryId: 0, // Placeholder, will be set later
+                type: "Insecure Authentication",
+                severity: "high",
+                path: filePath,
+                lineStart: startLine + 1,
+                lineEnd: endLine + 1,
+                vulnerableCode,
+                remediation,
+                description: "Insecure authentication implementation detected. The code uses direct password comparison or weak hashing algorithms, which makes it vulnerable to password attacks.",
+                references: "OWASP Top 10: A2:2017 - Broken Authentication\nCWE-287: Improper Authentication\nMITRE ATT&CK: T1110 - Brute Force",
+                status: "open"
+              });
+              
+              break;
+            }
+          }
+        }
+      }
+      
+      return vulnerabilities;
+    }
+  },
+  {
+    name: "PathTraversalAgent",
+    description: "Detects directory traversal vulnerabilities",
+    analyzeFile: async (filePath: string, content: string) => {
+      const vulnerabilities: InsertVulnerability[] = [];
+      const lines = content.split('\n');
+      const patterns = [
+        /fs\.readFile\(.*\$\{.*\}/i,
+        /fs\.readFileSync\(.*\$\{.*\}/i,
+        /fs\.writeFile\(.*\$\{.*\}/i,
+        /fs\.open\(.*\$\{.*\}/i,
+        /createReadStream\(.*\$\{.*\}/i,
+        /readFile\(.*req\.params/i,
+        /readFile\(.*req\.query/i,
+        /readFile\(.*req\.body/i
+      ];
+      
+      for (let i = 0; i < lines.length; i++) {
+        for (const pattern of patterns) {
+          if (pattern.test(lines[i])) {
+            // Check if not using path normalization
+            if (!lines[i].includes('normalize') && !lines[i].includes('resolve') && 
+                !lines[i].includes('basename') && !lines[i].includes('join')) {
+            
+              const startLine = Math.max(0, i - 2);
+              const endLine = Math.min(lines.length - 1, i + 2);
+              const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+              
+              const remediation = `Use path normalization functions and restrict access to intended directory:
+\`\`\`javascript
+// Instead of:
+fs.readFile(\`./data/\${filename}\`, ...);
+
+// Use:
+const path = require('path');
+const safePath = path.normalize(filename).replace(/^(\.\.[\/\\])+/, '');
+const fullPath = path.join(__dirname, 'data', safePath);
+
+// Verify path is within allowed directory 
+const allowedDir = path.join(__dirname, 'data');
+if (!fullPath.startsWith(allowedDir)) {
+  return res.status(403).send('Access denied');
+}
+
+fs.readFile(fullPath, ...);
+\`\`\``;
+              
+              vulnerabilities.push({
+                repositoryId: 0, // Placeholder, will be set later
+                type: "Path Traversal",
+                severity: "high",
+                path: filePath,
+                lineStart: startLine + 1,
+                lineEnd: endLine + 1,
+                vulnerableCode,
+                remediation,
+                description: "Path traversal vulnerability detected. User-controlled input is used directly in file system operations without proper validation, allowing an attacker to access files outside the intended directory.",
+                references: "OWASP Top 10: A5:2017 - Broken Access Control\nCWE-22: Path Traversal\nMITRE ATT&CK: T1083 - File and Directory Discovery",
+                status: "open"
+              });
+              
+              break;
+            }
+          }
+        }
+      }
+      
+      return vulnerabilities;
+    }
+  },
+  {
+    name: "InsecureDeserializationAgent",
+    description: "Detects insecure deserialization issues",
+    analyzeFile: async (filePath: string, content: string) => {
+      const vulnerabilities: InsertVulnerability[] = [];
+      const lines = content.split('\n');
+      const patterns = [
+        /unserialize\(.*(?:req\.body|req\.query|req\.params)/i,
+        /deserialize\(.*(?:req\.body|req\.query|req\.params)/i,
+        /JSON\.parse\(.*(?:req\.body|req\.query|req\.params)/i,
+        /eval\(.*JSON\.parse/i,
+        /eval\(.*\$\{/i,
+        /new Function\(.*\$\{/i,
+        /YAML\.load\(.*(?:req\.body|req\.query|req\.params)/i,
+        /yaml\.parse\(.*(?:req\.body|req\.query|req\.params)/i
+      ];
+      
+      for (let i = 0; i < lines.length; i++) {
+        for (const pattern of patterns) {
+          if (pattern.test(lines[i])) {
+            // Only flag if no validation is performed
+            if (!content.includes('validate') && !content.includes('schema') && 
+                !content.includes('sanitize') && !content.includes('zod')) {
+              
+              const startLine = Math.max(0, i - 2);
+              const endLine = Math.min(lines.length - 1, i + 2);
+              const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+              
+              const remediation = `Implement input validation and schema checking before deserialization:
+\`\`\`javascript
+// Instead of:
+const data = JSON.parse(req.body.data);
+
+// Use validation:
+const { z } = require('zod');
+const schema = z.object({
+  id: z.number(),
+  name: z.string(),
+  // Define the expected structure
+});
+
+// Validate before using
+let data;
+try {
+  const parsed = JSON.parse(req.body.data);
+  data = schema.parse(parsed); // Will throw if invalid
+} catch (error) {
+  return res.status(400).send('Invalid data');
+}
+\`\`\`
+
+Additionally:
+- Never use eval() on parsed data
+- Use safe alternatives to unserialize()
+- Implement input sanitization`;
+              
+              vulnerabilities.push({
+                repositoryId: 0, // Placeholder, will be set later
+                type: "Insecure Deserialization",
+                severity: "critical",
+                path: filePath,
+                lineStart: startLine + 1,
+                lineEnd: endLine + 1,
+                vulnerableCode,
+                remediation,
+                description: "Insecure deserialization vulnerability detected. The application deserializes untrusted data without validation, which could lead to remote code execution, denial of service, or object injection attacks.",
+                references: "OWASP Top 10: A8:2017 - Insecure Deserialization\nCWE-502: Deserialization of Untrusted Data\nMITRE ATT&CK: T1059 - Command and Scripting Interpreter",
+                status: "open"
+              });
+              
+              break;
+            }
+          }
+        }
+      }
+      
+      return vulnerabilities;
+    }
   }
 ];
 
