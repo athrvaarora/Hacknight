@@ -21,7 +21,7 @@ const Dashboard: React.FC = () => {
     queryKey: ['/api/repositories', repositoryId],
     queryFn: () => fetchRepository(repositoryId!),
     enabled: !!repositoryId,
-    refetchInterval: (data) => data?.status === 'analyzing' ? 2000 : false,
+    refetchInterval: 2000, // Poll every 2 seconds to get status updates
   });
 
   // Fetch vulnerabilities
