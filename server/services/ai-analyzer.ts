@@ -45,7 +45,7 @@ export class AIAnalyzer {
       const response = await axios.post(
         'https://api.openai.com/v1/chat/completions',
         {
-          model: "gpt-3.5-turbo",
+          model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
           messages: [
             { 
               role: "system", 
@@ -164,8 +164,10 @@ ${code}
 Analyze this code thoroughly for ${vulnerabilityType} vulnerabilities. 
 If you identify vulnerabilities:
 1. Specify which lines contain the vulnerability
-2. Explain why the code is vulnerable
-3. Provide specific remediation steps with example code
+2. Explain specifically why the code is vulnerable with details about the vulnerability
+3. Provide a specific remediation solution for THIS exact code - don't use generic snippets. 
+   Rewrite the vulnerable parts with secure code, keeping the same variable names and logic structure where possible.
+   Focus on making minimal necessary changes to fix the vulnerability.
 4. Assign a confidence score (0.0-1.0) based on certainty
 
 If no vulnerabilities are found, explain why the code appears secure.
