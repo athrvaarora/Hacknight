@@ -12,6 +12,218 @@ const githubClient = axios.create({
   }
 });
 
+// Multi-agent system for repository analysis
+interface AnalysisAgent {
+  name: string;
+  description: string;
+  analyzeFile: (filePath: string, content: string) => Promise<InsertVulnerability[]>;
+}
+
+// Security analysis agents with specialized detection capabilities
+const securityAgents: AnalysisAgent[] = [
+  {
+    name: "SQLInjectionAgent",
+    description: "Detects SQL injection vulnerabilities in code",
+    analyzeFile: async (filePath: string, content: string) => {
+      const vulnerabilities: InsertVulnerability[] = [];
+      const lines = content.split('\n');
+      const patterns = [
+        /SELECT.*FROM.*WHERE.*=\s*['"`]?\s*\$\{.*\}\s*['"`]?/i,
+        /db\.query\(`.*\$\{.*\}.*`\)/i,
+        /sql\s*=\s*['"`].*\$\{.*\}.*['"`]/i,
+        /connection\.query\(['"`].*\$\{.*\}.*['"`]/i,
+        /queryString\s*=\s*['"`].*\$\{.*\}.*['"`]/i,
+        /execute\s*\(['"`].*\$\{.*\}.*['"`]/i
+      ];
+      
+      for (let i = 0; i < lines.length; i++) {
+        for (const pattern of patterns) {
+          if (pattern.test(lines[i])) {
+            const startLine = Math.max(0, i - 2);
+            const endLine = Math.min(lines.length - 1, i + 2);
+            const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+            
+            const remediation = `Use parameterized queries or prepared statements instead of string concatenation. 
+For example, replace:
+\`\`\`javascript
+const query = \`SELECT * FROM users WHERE id = \${userId}\`;
+\`\`\`
+
+With:
+\`\`\`javascript
+const query = "SELECT * FROM users WHERE id = ?";
+db.query(query, [userId]);
+\`\`\``;
+            
+            vulnerabilities.push({
+              repositoryId: 0, // Placeholder, will be set later
+              type: "SQL Injection",
+              severity: "critical",
+              path: filePath,
+              lineStart: startLine + 1,
+              lineEnd: endLine + 1,
+              vulnerableCode,
+              remediation,
+              description: "SQL injection vulnerability detected. User input is directly concatenated into SQL queries, allowing attackers to manipulate the query structure and access unauthorized data.",
+              references: "OWASP Top 10: A1:2017 - Injection\nCWE-89: Improper Neutralization of Special Elements\nMITRE ATT&CK: T1190 - Exploit Public-Facing Application",
+              status: "open"
+            });
+            
+            break;
+          }
+        }
+      }
+      
+      return vulnerabilities;
+    }
+  },
+  {
+    name: "XSSAgent",
+    description: "Detects Cross-Site Scripting vulnerabilities in code",
+    analyzeFile: async (filePath: string, content: string) => {
+      const vulnerabilities: InsertVulnerability[] = [];
+      const lines = content.split('\n');
+      const patterns = [
+        /innerHTML\s*=.*\$\{/i,
+        /innerHTML\s*=.*(?:user|input|form|parameter)/i,
+        /document\.write\(.*\$\{/i,
+        /<%-(.*?)%>/i,
+        /dangerouslySetInnerHTML.*__html.*\$\{/i
+      ];
+      
+      for (let i = 0; i < lines.length; i++) {
+        for (const pattern of patterns) {
+          if (pattern.test(lines[i])) {
+            const startLine = Math.max(0, i - 2);
+            const endLine = Math.min(lines.length - 1, i + 2);
+            const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+            
+            let remediation = "Always sanitize and validate user inputs. ";
+            if (vulnerableCode.includes("innerHTML")) {
+              remediation += `
+Instead of using innerHTML with unsanitized input:
+\`\`\`javascript
+element.innerHTML = userInput;
+\`\`\`
+
+Use textContent or safe DOM manipulation methods:
+\`\`\`javascript
+element.textContent = userInput; // Safe for text
+// Or use a library like DOMPurify for HTML content
+element.innerHTML = DOMPurify.sanitize(userInput);
+\`\`\``;
+            } else if (vulnerableCode.includes("<%-")) {
+              remediation += `
+In template engines like EJS, use the escape syntax instead of unescaped output:
+\`\`\`ejs
+<!-- Instead of: -->
+<%- userContent %>
+
+<!-- Use: -->
+<%= userContent %>
+\`\`\``;
+            } else if (vulnerableCode.includes("dangerouslySetInnerHTML")) {
+              remediation += `
+In React, avoid using dangerouslySetInnerHTML with unsanitized input:
+\`\`\`jsx
+// Instead of:
+<div dangerouslySetInnerHTML={{ __html: userInput }} />
+
+// Consider safer alternatives:
+<div>{userInput}</div> // For plain text
+// Or use a sanitization library:
+<div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(userInput) }} />
+\`\`\``;
+            }
+            
+            vulnerabilities.push({
+              repositoryId: 0, // Placeholder, will be set later
+              type: "Cross-Site Scripting (XSS)",
+              severity: "moderate",
+              path: filePath,
+              lineStart: startLine + 1,
+              lineEnd: endLine + 1,
+              vulnerableCode,
+              remediation,
+              description: "Cross-Site Scripting vulnerability detected. Unsanitized user input is being rendered as HTML, allowing attackers to inject malicious scripts that execute in users' browsers.",
+              references: "OWASP Top 10: A7:2017 - Cross-Site Scripting\nCWE-79: Improper Neutralization of Input\nMITRE ATT&CK: T1059.007 - Command and Scripting Interpreter: JavaScript",
+              status: "open"
+            });
+            
+            break;
+          }
+        }
+      }
+      
+      return vulnerabilities;
+    }
+  },
+  {
+    name: "CommandInjectionAgent",
+    description: "Detects command injection vulnerabilities in code",
+    analyzeFile: async (filePath: string, content: string) => {
+      const vulnerabilities: InsertVulnerability[] = [];
+      const lines = content.split('\n');
+      const patterns = [
+        /exec\s*\(['"`].*\$\{.*\}.*['"`]/i,
+        /spawn\s*\(['"`].*\$\{.*\}.*['"`]/i,
+        /child_process\.exec\s*\(['"`].*\$\{.*\}.*['"`]/i,
+        /system\s*\(['"`].*\$\{.*\}.*['"`]/i
+      ];
+      
+      for (let i = 0; i < lines.length; i++) {
+        for (const pattern of patterns) {
+          if (pattern.test(lines[i])) {
+            const startLine = Math.max(0, i - 2);
+            const endLine = Math.min(lines.length - 1, i + 2);
+            const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+            
+            const remediation = `Avoid directly incorporating user input into command strings.
+
+Instead of:
+\`\`\`javascript
+const cmd = \`convert \${filename} output.png\`;
+exec(cmd);
+\`\`\`
+
+Use:
+\`\`\`javascript
+// Use execFile which doesn't invoke a shell
+const { execFile } = require('child_process');
+execFile('convert', [filename, 'output.png'], (error, stdout, stderr) => {
+  // Process result...
+});
+\`\`\`
+
+If you must use user input in shell commands:
+1. Validate and sanitize the input
+2. Use a whitelist of allowed values
+3. Consider safer alternatives to shell execution`;
+            
+            vulnerabilities.push({
+              repositoryId: 0, // Placeholder, will be set later
+              type: "Command Injection",
+              severity: "critical",
+              path: filePath,
+              lineStart: startLine + 1,
+              lineEnd: endLine + 1,
+              vulnerableCode,
+              remediation,
+              description: "Command injection vulnerability detected. User input is being directly incorporated into shell command strings, allowing attackers to inject malicious commands that will execute on the server.",
+              references: "OWASP Top 10: A1:2017 - Injection\nCWE-77: Improper Neutralization of Special Elements used in a Command\nMITRE ATT&CK: T1059 - Command and Scripting Interpreter",
+              status: "open"
+            });
+            
+            break;
+          }
+        }
+      }
+      
+      return vulnerabilities;
+    }
+  }
+];
+
 // Vulnerability patterns to detect in code
 const vulnerabilityPatterns = [
   {
@@ -237,14 +449,14 @@ const vulnerabilityReferences: Record<string, string> = {
  */
 export class GitHubAnalyzer {
   /**
-   * Start analyzing a repository
+   * Start analyzing a repository with multi-agent system
    */
   async analyzeRepository(repository: Repository): Promise<void> {
     try {
       // Update repository status to analyzing
       await storage.updateRepository(repository.id, { status: "analyzing" });
       
-      console.log(`Starting analysis for repository: ${repository.owner}/${repository.name}`);
+      console.log(`Starting multi-agent analysis for repository: ${repository.owner}/${repository.name}`);
       
       // Get repository content to analyze
       console.log(`Fetching content for ${repository.owner}/${repository.name}`);
@@ -254,17 +466,19 @@ export class GitHubAnalyzer {
       console.log(`Extracting code files from ${repository.owner}/${repository.name}`);
       const codeFiles = await this.extractCodeFiles(repository.owner, repository.name, contents);
       
-      // Analyze files for vulnerabilities
-      console.log(`Analyzing ${codeFiles.length} files for vulnerabilities`);
-      const detectedVulnerabilities = await this.analyzeFilesForVulnerabilities(repository.id, codeFiles);
+      // Analyze files for vulnerabilities with multi-agent system
+      console.log(`Analyzing ${codeFiles.length} files with security agents`);
+      const detectedVulnerabilities = await this.analyzeWithAgents(repository.id, codeFiles);
       
       // Create vulnerabilities in storage
+      console.log(`Found ${detectedVulnerabilities.length} vulnerabilities in repository`);
       for (const vuln of detectedVulnerabilities) {
         await storage.createVulnerability(vuln);
         console.log(`Detected ${vuln.type} vulnerability in ${vuln.path}`);
       }
       
-      // Deploy to sandbox
+      // Deploy to sandbox for attack simulation
+      console.log(`Deploying repository to sandbox environment for attack simulation`);
       await sandboxService.deployRepository(repository);
       
       // Update repository status to complete
@@ -275,6 +489,71 @@ export class GitHubAnalyzer {
       // Update repository status to failed
       await storage.updateRepository(repository.id, { status: "failed" });
     }
+  }
+  
+  /**
+   * Analyze files with the multi-agent system
+   */
+  private async analyzeWithAgents(
+    repositoryId: number,
+    files: {path: string, content: string}[]
+  ): Promise<InsertVulnerability[]> {
+    const allVulnerabilities: InsertVulnerability[] = [];
+    
+    // Distribute analysis tasks to all agents
+    console.log(`Running parallel analysis with ${securityAgents.length} security agents`);
+    for (const file of files) {
+      console.log(`Analyzing file: ${file.path}`);
+      
+      // Run all agents against each file
+      const agentPromises = securityAgents.map(async (agent) => {
+        try {
+          console.log(`Agent ${agent.name} analyzing ${file.path}`);
+          const vulns = await agent.analyzeFile(file.path, file.content);
+          
+          // Set the repository ID for each vulnerability
+          return vulns.map(vuln => ({
+            ...vuln,
+            repositoryId
+          }));
+        } catch (error) {
+          console.error(`Error with agent ${agent.name} analyzing ${file.path}:`, error);
+          return [];
+        }
+      });
+      
+      // Wait for all agents to complete their analysis
+      const agentResults = await Promise.all(agentPromises);
+      
+      // Combine results from all agents
+      for (const result of agentResults) {
+        allVulnerabilities.push(...result);
+      }
+    }
+    
+    // Deduplicate vulnerabilities based on type and path
+    const dedupedVulnerabilities = this.deduplicateVulnerabilities(allVulnerabilities);
+    
+    return dedupedVulnerabilities;
+  }
+  
+  /**
+   * Deduplicate vulnerabilities to avoid reporting the same issue multiple times
+   */
+  private deduplicateVulnerabilities(vulnerabilities: InsertVulnerability[]): InsertVulnerability[] {
+    const uniqueVulns = new Map<string, InsertVulnerability>();
+    
+    for (const vuln of vulnerabilities) {
+      // Create a unique key based on type, path, and line numbers
+      const key = `${vuln.type}:${vuln.path}:${vuln.lineStart}-${vuln.lineEnd}`;
+      
+      // Only add if not already present
+      if (!uniqueVulns.has(key)) {
+        uniqueVulns.set(key, vuln);
+      }
+    }
+    
+    return Array.from(uniqueVulns.values());
   }
   
   /**
@@ -354,117 +633,6 @@ export class GitHubAnalyzer {
       console.error(`Error fetching file content for ${path}:`, error);
       return "";
     }
-  }
-  
-  /**
-   * Analyze files for vulnerabilities
-   */
-  private async analyzeFilesForVulnerabilities(
-    repositoryId: number, 
-    files: {path: string, content: string}[]
-  ): Promise<InsertVulnerability[]> {
-    const vulnerabilities: InsertVulnerability[] = [];
-    
-    for (const file of files) {
-      const fileVulns = this.detectVulnerabilities(repositoryId, file.path, file.content);
-      vulnerabilities.push(...fileVulns);
-    }
-    
-    return vulnerabilities;
-  }
-  
-  /**
-   * Detect vulnerabilities in a single file
-   */
-  private detectVulnerabilities(
-    repositoryId: number, 
-    filePath: string, 
-    content: string
-  ): InsertVulnerability[] {
-    const vulnerabilities: InsertVulnerability[] = [];
-    const lines = content.split('\n');
-    
-    for (const pattern of vulnerabilityPatterns) {
-      for (let i = 0; i < lines.length; i++) {
-        for (const regex of pattern.patterns) {
-          // Check for vulnerability pattern in the line
-          if (regex.test(lines[i])) {
-            // Find the surrounding context
-            const startLine = Math.max(0, i - 2);
-            const endLine = Math.min(lines.length - 1, i + 2);
-            
-            // Extract vulnerable code (context)
-            const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
-            
-            // Create vulnerability
-            vulnerabilities.push({
-              repositoryId,
-              type: pattern.type,
-              severity: pattern.severity as 'critical' | 'moderate' | 'low',
-              path: filePath,
-              lineStart: startLine + 1,
-              lineEnd: endLine + 1,
-              vulnerableCode,
-              remediation: this.generateRemediation(pattern.type, vulnerableCode),
-              description: pattern.description,
-              references: vulnerabilityReferences[pattern.type] || null,
-              status: 'open'
-            });
-            
-            // Skip to the next pattern after finding a vulnerability
-            break;
-          }
-        }
-      }
-    }
-    
-    return vulnerabilities;
-  }
-  
-  /**
-   * Generate remediation suggestion
-   */
-  private generateRemediation(type: string, vulnerableCode: string): string {
-    const pattern = vulnerabilityPatterns.find(p => p.type === type);
-    if (!pattern) return "No specific remediation available.";
-    
-    let remediation = pattern.remediation;
-    
-    // Add code-specific remediation based on type
-    switch (type) {
-      case "SQL Injection":
-        if (vulnerableCode.includes("db.query")) {
-          remediation += "\n\n```javascript\n// Instead of:\n" +
-            "db.query(`SELECT * FROM users WHERE id = ${userId}`);\n\n" +
-            "// Use:\n" +
-            "db.query('SELECT * FROM users WHERE id = ?', [userId]);\n```";
-        }
-        break;
-        
-      case "Cross-Site Scripting (XSS)":
-        if (vulnerableCode.includes("<%- ")) {
-          remediation += "\n\n```ejs\n<!-- Instead of: -->\n" +
-            "<%- userContent %>\n\n" +
-            "<!-- Use: -->\n" +
-            "<%= userContent %>\n```";
-        } else if (vulnerableCode.includes("innerHTML")) {
-          remediation += "\n\n```javascript\n// Instead of:\n" +
-            "element.innerHTML = userContent;\n\n" +
-            "// Use:\n" +
-            "element.textContent = userContent;\n// Or safer DOM methods\n```";
-        }
-        break;
-        
-      case "Insecure Authentication":
-        remediation += "\n\n```javascript\n// Instead of:\n" +
-          "if (user.password === inputPassword) { /* ... */ }\n\n" +
-          "// Use:\n" +
-          "const bcrypt = require('bcrypt');\n" +
-          "if (await bcrypt.compare(inputPassword, user.password)) { /* ... */ }\n```";
-        break;
-    }
-    
-    return remediation;
   }
 }
 
