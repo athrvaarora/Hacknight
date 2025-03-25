@@ -21,7 +21,9 @@ const vulnerabilityPatterns = [
       /SELECT.*FROM.*WHERE.*=\s*['"`]?\s*\$\{.*\}\s*['"`]?/i,
       /db\.query\(`.*\$\{.*\}.*`\)/i,
       /sql\s*=\s*['"`].*\$\{.*\}.*['"`]/i,
-      /connection\.query\(['"`].*\$\{.*\}.*['"`]/i
+      /connection\.query\(['"`].*\$\{.*\}.*['"`]/i,
+      /queryString\s*=\s*['"`].*\$\{.*\}.*['"`]/i,
+      /execute\s*\(['"`].*\$\{.*\}.*['"`]/i
     ],
     description: "SQL injection vulnerabilities occur when user input is concatenated directly into SQL queries, potentially allowing attackers to manipulate the query structure and access unauthorized data.",
     remediation: "Use parameterized queries or prepared statements instead of string concatenation. This ensures that user input is properly escaped and treated as data, not executable code."
@@ -76,6 +78,50 @@ const vulnerabilityPatterns = [
     remediation: "Validate and sanitize data before deserialization. Use safer alternatives like JSON.parse with schema validation. Avoid serializing sensitive data and never deserialize data from untrusted sources without verification."
   },
   {
+    type: "Command Injection",
+    severity: "critical",
+    patterns: [
+      /exec\s*\(['"`].*\$\{.*\}.*['"`]/i,
+      /spawn\s*\(['"`].*\$\{.*\}.*['"`]/i,
+      /child_process\.exec\s*\(['"`].*\$\{.*\}.*['"`]/i,
+      /system\s*\(['"`].*\$\{.*\}.*['"`]/i
+    ],
+    description: "Command injection vulnerabilities occur when an application passes unsafe user-supplied data to a system shell for execution. Attackers can inject commands to be executed with the privileges of the vulnerable application.",
+    remediation: "Never directly incorporate user input into command strings. Use parameterized APIs, input validation with whitelisting, and consider safer alternatives to shell commands."
+  },
+  {
+    type: "NoSQL Injection",
+    severity: "critical",
+    patterns: [
+      /db\.collection\.find\(\{.*\$\{.*\}.*\}\)/i,
+      /mongoose\.find\(\{.*\$\{.*\}.*\}\)/i,
+      /Model\.findOne\(\{.*\$\{.*\}.*\}\)/i
+    ],
+    description: "NoSQL injection vulnerabilities occur when user input is directly incorporated into NoSQL database queries. Attackers can manipulate these queries to access unauthorized data or perform unauthorized actions.",
+    remediation: "Use parameterized queries with MongoDB's query operators and validate user input. Implement proper type checking and avoid using the $where operator with user input."
+  },
+  {
+    type: "Prototype Pollution",
+    severity: "critical",
+    patterns: [
+      /Object\.assign\(.*,\s*(?:user|input|body|params)/i,
+      /\.\.\.[^{]*(?:user|input|body|params)/i,
+      /lodash\.merge\(.*,\s*(?:user|input|body|params)/i
+    ],
+    description: "Prototype pollution vulnerabilities occur when attackers are able to modify JavaScript object prototypes. This can lead to property injection, denial of service, or even remote code execution.",
+    remediation: "Freeze the Object prototype, use Object.create(null) for empty objects, properly validate nested properties, and consider using libraries that protect against prototype pollution."
+  },
+  {
+    type: "JWT Token Vulnerability",
+    severity: "critical",
+    patterns: [
+      /jwt\.sign\(.*,\s*['"`].*['"`]\s*,\s*\{\s*algorithm\s*:\s*['"`]none['"`]/i,
+      /verify\.jwt\(.*,\s*['"`].*['"`]/i
+    ],
+    description: "JWT vulnerabilities include using weak signing algorithms, hardcoded secrets, or improper validation. These can lead to token forgery, allowing attackers to impersonate users or escalate privileges.",
+    remediation: "Use strong signing algorithms (RS256), securely store and manage keys, validate all parts of the token, implement proper expiration, and consider using a token blacklist for revocation."
+  },
+  {
     type: "Insecure Direct Object Reference",
     severity: "moderate",
     patterns: [
@@ -128,21 +174,62 @@ const vulnerabilityPatterns = [
     ],
     description: "SSRF vulnerabilities allow attackers to induce server-side applications to make HTTP requests to arbitrary domains, potentially accessing internal services or leaking sensitive information.",
     remediation: "Validate and whitelist allowed URLs for server-side requests. Use a URL parser to check scheme, host, and port."
+  },
+  {
+    type: "HTTP Request Smuggling",
+    severity: "critical",
+    patterns: [
+      /Content-Length.*Transfer-Encoding/i,
+      /Transfer-Encoding.*chunked.*\r\n/i,
+      /proxy\.web\(req\s*,\s*res\s*,\s*\{target:/i
+    ],
+    description: "HTTP Request Smuggling vulnerabilities occur when front-end and back-end servers interpret HTTP requests differently, allowing attackers to smuggle requests to the back-end server and potentially bypass security controls.",
+    remediation: "Ensure consistent parsing of HTTP headers between all servers, validate and normalize HTTP headers, implement strict HTTP parsing, and consider deploying a modern WAF."
+  },
+  {
+    type: "Web Cache Poisoning",
+    severity: "moderate",
+    patterns: [
+      /cache-control|x-cache|vary:/i,
+      /res\.setHeader\(['"]Cache-Control['"],\s*['"]public/i,
+      /app\.use\(cache\(/i
+    ],
+    description: "Web Cache Poisoning vulnerabilities occur when an attacker tricks a web cache into storing malicious content and serving it to other users. This can lead to XSS, data leakage, or other attacks.",
+    remediation: "Configure proper cache key selection, validate all inputs that might be cached, implement appropriate cache headers, and consider using cache purging mechanisms."
+  },
+  {
+    type: "XML External Entity (XXE)",
+    severity: "critical",
+    patterns: [
+      /libxml_disable_entity_loader\(false\)/i,
+      /DOMDocument.*DOCTYPE/i,
+      /SAXParser.*FEATURE_SECURE_PROCESSING.*false/i,
+      /parseXml.*entityResolver/i
+    ],
+    description: "XXE vulnerabilities allow attackers to read local files, cause denial of service, or perform server-side request forgery by exploiting XML parsers that process external entity references.",
+    remediation: "Disable XML external entity and DTD processing, use less complex data formats like JSON, patch or upgrade XML processors, and implement server-side input validation."
   }
 ];
 
 // References for vulnerabilities
 const vulnerabilityReferences: Record<string, string> = {
-  "SQL Injection": "OWASP Top 10: A1:2017 - Injection\nCWE-89: Improper Neutralization of Special Elements",
-  "Cross-Site Scripting (XSS)": "OWASP Top 10: A7:2017 - Cross-Site Scripting\nCWE-79: Improper Neutralization of Input",
-  "Insecure Authentication": "OWASP Top 10: A2:2017 - Broken Authentication\nCWE-257: Storing Passwords in a Recoverable Format",
-  "Path Traversal": "OWASP Top 10: A5:2017 - Broken Access Control\nCWE-22: Improper Limitation of a Pathname",
-  "Insecure Deserialization": "OWASP Top 10: A8:2017 - Insecure Deserialization\nCWE-502: Deserialization of Untrusted Data",
-  "Insecure Direct Object Reference": "OWASP Top 10: A5:2017 - Broken Access Control\nCWE-639: Authorization Bypass Through User-Controlled Key",
-  "Broken Access Control": "OWASP Top 10: A5:2017 - Broken Access Control\nCWE-284: Improper Access Control",
-  "Insecure Configuration": "OWASP Top 10: A6:2017 - Security Misconfiguration\nCWE-16: Configuration",
-  "Cross-Site Request Forgery (CSRF)": "OWASP Top 10: A8:2017 - Cross-Site Request Forgery\nCWE-352: Cross-Site Request Forgery",
-  "Server-Side Request Forgery (SSRF)": "OWASP Top 10: A9:2017 - Server-Side Request Forgery\nCWE-918: Server-Side Request Forgery"
+  "SQL Injection": "OWASP Top 10: A1:2017 - Injection\nCWE-89: Improper Neutralization of Special Elements\nMITRE ATT&CK: T1190 - Exploit Public-Facing Application",
+  "Cross-Site Scripting (XSS)": "OWASP Top 10: A7:2017 - Cross-Site Scripting\nCWE-79: Improper Neutralization of Input\nMITRE ATT&CK: T1059.007 - Command and Scripting Interpreter: JavaScript",
+  "Insecure Authentication": "OWASP Top 10: A2:2017 - Broken Authentication\nCWE-257: Storing Passwords in a Recoverable Format\nMITRE ATT&CK: T1552 - Unsecured Credentials",
+  "Path Traversal": "OWASP Top 10: A5:2017 - Broken Access Control\nCWE-22: Improper Limitation of a Pathname\nMITRE ATT&CK: T1083 - File and Directory Discovery",
+  "Insecure Deserialization": "OWASP Top 10: A8:2017 - Insecure Deserialization\nCWE-502: Deserialization of Untrusted Data\nMITRE ATT&CK: T1565 - Data Manipulation",
+  "Command Injection": "OWASP Top 10: A1:2017 - Injection\nCWE-77: Improper Neutralization of Special Elements used in a Command\nMITRE ATT&CK: T1059 - Command and Scripting Interpreter",
+  "NoSQL Injection": "OWASP Top 10: A1:2017 - Injection\nCWE-943: Improper Neutralization of Special Elements in Data Query Logic\nMITRE ATT&CK: T1190 - Exploit Public-Facing Application",
+  "Prototype Pollution": "OWASP Top 10: A8:2017 - Insecure Deserialization\nCWE-1321: Improperly Controlled Modification of Object Prototype Attributes\nMITRE ATT&CK: T1565.001 - Data Manipulation: Stored Data Manipulation",
+  "JWT Token Vulnerability": "OWASP Top 10: A2:2017 - Broken Authentication\nCWE-347: Improper Verification of Cryptographic Signature\nMITRE ATT&CK: T1528 - Steal Application Access Token",
+  "Insecure Direct Object Reference": "OWASP Top 10: A5:2017 - Broken Access Control\nCWE-639: Authorization Bypass Through User-Controlled Key\nMITRE ATT&CK: T1552.001 - Unsecured Credentials: Credentials In Files",
+  "Broken Access Control": "OWASP Top 10: A5:2017 - Broken Access Control\nCWE-284: Improper Access Control\nMITRE ATT&CK: T1548 - Abuse Elevation Control Mechanism",
+  "Insecure Configuration": "OWASP Top 10: A6:2017 - Security Misconfiguration\nCWE-16: Configuration\nMITRE ATT&CK: T1552.001 - Unsecured Credentials: Credentials In Files",
+  "Cross-Site Request Forgery (CSRF)": "OWASP Top 10: A8:2017 - Cross-Site Request Forgery\nCWE-352: Cross-Site Request Forgery\nMITRE ATT&CK: T1204 - User Execution",
+  "Server-Side Request Forgery (SSRF)": "OWASP Top 10: A9:2017 - Server-Side Request Forgery\nCWE-918: Server-Side Request Forgery\nMITRE ATT&CK: T1090 - Proxy",
+  "HTTP Request Smuggling": "OWASP Top 10: A9:2017 - Security Misconfiguration\nCWE-444: Inconsistent Interpretation of HTTP Requests\nMITRE ATT&CK: T1090 - Proxy",
+  "Web Cache Poisoning": "OWASP Top 10: A5:2017 - Broken Access Control\nCWE-444: Inconsistent Interpretation of HTTP Requests\nMITRE ATT&CK: T1565.001 - Data Manipulation: Stored Data Manipulation",
+  "XML External Entity (XXE)": "OWASP Top 10: A4:2017 - XML External Entities\nCWE-611: Improper Restriction of XML External Entity Reference\nMITRE ATT&CK: T1203 - Exploitation for Client Execution"
 };
 
 /**
@@ -185,7 +272,7 @@ app.get('/user/:id', (req, res) => {
   db.query(query, [userId], (err, result) => { /* ... */ })
 \`\`\``,
           description: "This code is vulnerable to SQL injection attacks because it directly uses user input in a SQL query without proper sanitization.",
-          references: "OWASP Top 10: A1:2017 - Injection\nCWE-89: Improper Neutralization of Special Elements",
+          references: vulnerabilityReferences["SQL Injection"] || null,
           status: "open"
         },
         {
@@ -206,7 +293,7 @@ app.get('/user/:id', (req, res) => {
 </div>
 \`\`\``,
           description: "This code is vulnerable to Cross-Site Scripting (XSS) attacks because it uses the unescaped EJS tag (<%- %>) to render user input.",
-          references: "OWASP Top 10: A7:2017 - Cross-Site Scripting\nCWE-79: Improper Neutralization of Input",
+          references: vulnerabilityReferences["Cross-Site Scripting (XSS)"] || null,
           status: "open"
         },
         {
@@ -233,8 +320,311 @@ function login(username, password) {
 }
 \`\`\``,
           description: "This code is storing and comparing passwords in plain text, which is a severe security risk. If the database is compromised, all user passwords would be exposed.",
-          references: "OWASP Top 10: A2:2017 - Broken Authentication\nCWE-257: Storing Passwords in a Recoverable Format",
+          references: vulnerabilityReferences["Insecure Authentication"] || null,
           status: "in-progress"
+        },
+        {
+          repositoryId: repository.id,
+          type: "Command Injection",
+          severity: "critical",
+          path: `${repository.name}/utils/file-processor.js`,
+          lineStart: 112,
+          lineEnd: 115,
+          vulnerableCode: `function processFile(filename) {
+  // Execute file conversion
+  const cmd = \`convert \${filename} output.png\`;
+  exec(cmd, (error, stdout, stderr) => {
+    // Process result...`,
+          remediation: `Use child_process.execFile with explicit arguments:
+
+\`\`\`javascript
+function processFile(filename) {
+  // Execute file conversion safely
+  execFile('convert', [filename, 'output.png'], (error, stdout, stderr) => {
+    // Process result...
+\`\`\``,
+          description: "This code is vulnerable to command injection attacks because it directly incorporates user input into a shell command string. An attacker could inject additional commands by including shell metacharacters in the filename.",
+          references: vulnerabilityReferences["Command Injection"] || null,
+          status: "open"
+        },
+        {
+          repositoryId: repository.id,
+          type: "NoSQL Injection",
+          severity: "critical",
+          path: `${repository.name}/services/user-service.js`,
+          lineStart: 34,
+          lineEnd: 37,
+          vulnerableCode: `async function findUser(username) {
+  const query = { username: username };
+  return await db.collection('users').findOne(query);
+}`,
+          remediation: `Validate input and use type checking:
+
+\`\`\`javascript
+async function findUser(username) {
+  if (typeof username !== 'string') {
+    throw new Error('Invalid username');
+  }
+  const query = { username: username };
+  return await db.collection('users').findOne(query);
+}
+\`\`\``,
+          description: "This code may be vulnerable to NoSQL injection if the username parameter is not properly validated. An attacker could pass a JSON object with operators like $ne to bypass authentication.",
+          references: vulnerabilityReferences["NoSQL Injection"] || null,
+          status: "open"
+        },
+        {
+          repositoryId: repository.id,
+          type: "Path Traversal",
+          severity: "critical",
+          path: `${repository.name}/controllers/file-controller.js`,
+          lineStart: 23,
+          lineEnd: 27,
+          vulnerableCode: `app.get('/download', (req, res) => {
+  const fileName = req.query.file;
+  const filePath = \`/var/www/files/\${fileName}\`;
+  res.sendFile(filePath);
+});`,
+          remediation: `Validate and sanitize the file path:
+
+\`\`\`javascript
+const path = require('path');
+
+app.get('/download', (req, res) => {
+  const fileName = req.query.file;
+  if (!fileName || fileName.includes('..')) {
+    return res.status(400).send('Invalid filename');
+  }
+  const basePath = '/var/www/files/';
+  const filePath = path.join(basePath, fileName);
+  
+  // Ensure the resulting path is still within the intended directory
+  if (!filePath.startsWith(basePath)) {
+    return res.status(403).send('Access denied');
+  }
+  
+  res.sendFile(filePath);
+});
+\`\`\``,
+          description: "This code is vulnerable to path traversal attacks. An attacker could use '../' sequences in the file parameter to access files outside the intended directory.",
+          references: vulnerabilityReferences["Path Traversal"] || null,
+          status: "open"
+        },
+        {
+          repositoryId: repository.id,
+          type: "HTTP Request Smuggling",
+          severity: "critical",
+          path: `${repository.name}/app.js`,
+          lineStart: 156,
+          lineEnd: 161,
+          vulnerableCode: `// Setup proxy to backend service
+const proxy = require('http-proxy').createProxyServer();
+
+app.all('/api/*', (req, res) => {
+  proxy.web(req, res, { target: 'http://backend:8080' });
+});`,
+          remediation: `Configure strict header parsing and use latest http-proxy version:
+
+\`\`\`javascript
+const proxy = require('http-proxy').createProxyServer({
+  // Ensure proper handling of potentially malicious headers
+  xfwd: false,
+  secure: true
+});
+
+// Add error handling and header validation
+proxy.on('proxyReq', (proxyReq, req, res, options) => {
+  // Normalize headers to prevent ambiguity
+  if (req.headers['content-length'] && req.headers['transfer-encoding']) {
+    // Handle conflicting headers
+    delete proxyReq.setHeader('transfer-encoding');
+  }
+});
+
+app.all('/api/*', (req, res) => {
+  proxy.web(req, res, { target: 'http://backend:8080' });
+});
+\`\`\``,
+          description: "This proxy configuration may be vulnerable to HTTP request smuggling if the frontend and backend servers interpret ambiguous HTTP headers differently. This can lead to cache poisoning, request queue poisoning, or security bypass.",
+          references: vulnerabilityReferences["HTTP Request Smuggling"] || null,
+          status: "open"
+        },
+        {
+          repositoryId: repository.id,
+          type: "JWT Token Vulnerability",
+          severity: "critical",
+          path: `${repository.name}/middleware/auth.js`,
+          lineStart: 45,
+          lineEnd: 50,
+          vulnerableCode: `function generateToken(user) {
+  // Generate a JWT token with user info
+  return jwt.sign(
+    { userId: user.id, role: user.role },
+    'secret-key',
+    { algorithm: 'HS256' }
+  );
+}`,
+          remediation: `Use environment variable for secret key and consider RS256:
+
+\`\`\`javascript
+function generateToken(user) {
+  // Get secret from environment variable
+  const secretKey = process.env.JWT_SECRET_KEY;
+  if (!secretKey) {
+    throw new Error('JWT secret key not configured');
+  }
+  
+  return jwt.sign(
+    { 
+      userId: user.id, 
+      role: user.role,
+      exp: Math.floor(Date.now() / 1000) + (60 * 60) // 1 hour expiration
+    },
+    secretKey,
+    { algorithm: 'RS256' }
+  );
+}
+\`\`\``,
+          description: "This code uses a hardcoded secret key for JWT signing, which is a security vulnerability. Additionally, it doesn't set an expiration time for the token, allowing them to be valid indefinitely.",
+          references: vulnerabilityReferences["JWT Token Vulnerability"] || null,
+          status: "open"
+        },
+        {
+          repositoryId: repository.id,
+          type: "Web Cache Poisoning",
+          severity: "moderate",
+          path: `${repository.name}/server.js`,
+          lineStart: 82,
+          lineEnd: 90,
+          vulnerableCode: `// Setup caching for API responses
+app.use(cache('5 minutes'));
+
+// API endpoint that includes request headers in the response
+app.get('/api/config', (req, res) => {
+  const config = {
+    appName: 'Example App',
+    host: req.headers.host
+  };
+  res.json(config);
+});`,
+          remediation: `Avoid reflecting unkeyed inputs and implement proper cache control:
+
+\`\`\`javascript
+// Setup more selective caching with proper cache keys
+const cacheMiddleware = (duration) => {
+  return (req, res, next) => {
+    // Only cache for specific authenticated states
+    if (req.path.startsWith('/api/public')) {
+      res.setHeader('Cache-Control', \`public, max-age=\${duration}\`);
+    } else {
+      res.setHeader('Cache-Control', 'private, no-store');
+    }
+    next();
+  };
+};
+
+app.use(cacheMiddleware(300)); // 5 minutes for cacheable content
+
+// API endpoint that doesn't reflect unvalidated headers
+app.get('/api/config', (req, res) => {
+  const config = {
+    appName: 'Example App',
+    // Don't include user-controllable data in cached responses
+    // host: req.headers.host
+  };
+  res.json(config);
+});
+\`\`\``,
+          description: "This code is vulnerable to web cache poisoning because it reflects user-controllable input (HTTP headers) in a cached response. An attacker could manipulate these headers to inject malicious content that would be cached and served to other users.",
+          references: vulnerabilityReferences["Web Cache Poisoning"] || null,
+          status: "open"
+        },
+        {
+          repositoryId: repository.id,
+          type: "XML External Entity (XXE)",
+          severity: "critical",
+          path: `${repository.name}/services/document-parser.js`,
+          lineStart: 18,
+          lineEnd: 25,
+          vulnerableCode: `function parseXmlDocument(xmlString) {
+  const DOMParser = require('xmldom').DOMParser;
+  const parser = new DOMParser();
+  
+  // Parse the XML document
+  const doc = parser.parseFromString(xmlString, 'text/xml');
+  return processDocument(doc);
+}`,
+          remediation: `Disable external entity processing:
+
+\`\`\`javascript
+function parseXmlDocument(xmlString) {
+  const DOMParser = require('xmldom').DOMParser;
+  
+  // Configure parser with secure options
+  const parser = new DOMParser({
+    errorHandler: {
+      warning: () => {},
+      error: () => {},
+      fatalError: (e) => { throw e; }
+    },
+    // Disable external entity processing
+    resolveEntities: false
+  });
+  
+  // Validate input before parsing
+  if (xmlString.includes('<!ENTITY') || xmlString.includes('<!DOCTYPE')) {
+    throw new Error('XML with DOCTYPE or ENTITY not allowed');
+  }
+  
+  // Parse the XML document
+  const doc = parser.parseFromString(xmlString, 'text/xml');
+  return processDocument(doc);
+}
+\`\`\``,
+          description: "This code is vulnerable to XML External Entity (XXE) attacks because it parses XML documents without disabling external entity processing. An attacker could exploit this to read local files, perform server-side request forgery, or cause denial of service.",
+          references: vulnerabilityReferences["XML External Entity (XXE)"] || null,
+          status: "open"
+        },
+        {
+          repositoryId: repository.id,
+          type: "Cross-Site Request Forgery (CSRF)",
+          severity: "moderate",
+          path: `${repository.name}/routes/account.js`,
+          lineStart: 28,
+          lineEnd: 34,
+          vulnerableCode: `app.post('/account/update', isAuthenticated, (req, res) => {
+  const { email, name } = req.body;
+  
+  // Update user account with new details
+  updateUserAccount(req.user.id, email, name);
+  res.redirect('/account');
+});`,
+          remediation: `Implement CSRF protection using tokens:
+
+\`\`\`javascript
+const csrf = require('csurf');
+const csrfProtection = csrf({ cookie: true });
+
+// Generate CSRF token for the form
+app.get('/account', isAuthenticated, csrfProtection, (req, res) => {
+  res.render('account', { csrfToken: req.csrfToken() });
+});
+
+// Validate CSRF token on the form submission
+app.post('/account/update', isAuthenticated, csrfProtection, (req, res) => {
+  const { email, name } = req.body;
+  
+  // Update user account with new details
+  updateUserAccount(req.user.id, email, name);
+  res.redirect('/account');
+});
+
+// In your HTML form:
+// <input type="hidden" name="_csrf" value="{{csrfToken}}">
+\`\`\``,
+          description: "This code is vulnerable to Cross-Site Request Forgery (CSRF) because it lacks a CSRF token validation mechanism. An attacker could trick a user into submitting a form that changes their account details without their knowledge or consent.",
+          references: vulnerabilityReferences["Cross-Site Request Forgery (CSRF)"] || null,
+          status: "open"
         }
       ];
       
