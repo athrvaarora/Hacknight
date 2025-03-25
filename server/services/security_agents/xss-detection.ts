@@ -709,8 +709,8 @@ function getNodeJsRemediation(): string {
 \`\`\`javascript
 // VULNERABLE CODE:
 app.get('/profile', (req, res) => {
-  const username = req.query.username;
-  res.send(\`<h1>Welcome, ${username}!</h1>\`);
+  const userInput = req.query.username;
+  res.send(\`<h1>Welcome, \${userInput}!</h1>\`);
 });
 
 // SECURE CODE - Using Express with a template engine:
@@ -728,8 +728,8 @@ app.get('/profile', (req, res) => {
 const escapeHtml = require('escape-html');
 
 app.get('/profile', (req, res) => {
-  const username = escapeHtml(req.query.username);
-  res.send(\`<h1>Welcome, ${username}!</h1>\`);
+  const userInput = escapeHtml(req.query.username);
+  res.send(\`<h1>Welcome, \${userInput}!</h1>\`);
 });
 
 // SECURE CODE - Using a sanitization library:
@@ -739,10 +739,10 @@ const window = new JSDOM('').window;
 const DOMPurify = createDOMPurify(window);
 
 app.get('/profile', (req, res) => {
-  let username = req.query.username;
+  let userInput = req.query.username;
   // Only if you need to allow some HTML:
-  username = DOMPurify.sanitize(username);
-  res.send(\`<h1>Welcome, ${username}!</h1>\`);
+  userInput = DOMPurify.sanitize(userInput);
+  res.send(\`<h1>Welcome, \${userInput}!</h1>\`);
 });
 
 // SECURE CODE - Using Content-Security-Policy:
@@ -861,6 +861,9 @@ const clean = DOMPurify.sanitize(dirtyHtml);
 
 5. Context-Specific Escaping
 \`\`\`
+// Assume we have user input:
+const userInput = "potentially unsafe input";
+
 // For HTML elements:
 element.textContent = userInput; // Safe - auto-escapes
 
@@ -868,7 +871,7 @@ element.textContent = userInput; // Safe - auto-escapes
 element.setAttribute('data-info', userInput); // Safe for most attributes
 
 // For JavaScript events, avoid directly embedding user input:
-// DON'T: <button onclick="alert('${userInput}')">Click me</button>
+// DON'T: <button onclick="alert('" + userInput + "')">Click me</button>
 // DO: Attach event listeners programmatically instead
 \`\`\`
 
