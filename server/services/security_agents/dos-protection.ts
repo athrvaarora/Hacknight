@@ -42,11 +42,12 @@ export const DoSProtectionAgent: AnalysisAgent = {
       ...await detectInputValidationIssuesWithAI(lines, filePath, content)
     ];
     
-    // Add repository ID placeholder to be filled later
+    // Add repository ID placeholder to be filled later by GitHubAnalyzer
     for (const vuln of dosVulnerabilities) {
+      const { repositoryId, ...restVuln } = vuln;
       vulnerabilities.push({
         repositoryId: 0, // Placeholder, will be set by GitHubAnalyzer
-        ...vuln
+        ...restVuln
       });
     }
     
@@ -143,8 +144,14 @@ async function detectMissingRateLimitingWithAI(lines: string[], filePath: string
 function detectMissingRateLimiting(lines: string[], filePath: string): InsertVulnerability[] {
   const vulnerabilities: InsertVulnerability[] = [];
   
+  // Define a type for the pattern object
+  interface EndpointPattern {
+    pattern: RegExp;
+    type: string;
+  }
+  
   // Language-specific patterns for API endpoints
-  const endpointPatterns = {
+  const endpointPatterns: Record<string, EndpointPattern[]> = {
     js: [
       { pattern: /app\.(get|post|put|delete|patch)\s*\(\s*['"`].+['"`]/, type: 'express' },
       { pattern: /router\.(get|post|put|delete|patch)\s*\(\s*['"`].+['"`]/, type: 'express-router' },
@@ -161,7 +168,7 @@ function detectMissingRateLimiting(lines: string[], filePath: string): InsertVul
   };
   
   // Detect language based on file extension
-  let languagePatterns = [];
+  let languagePatterns: EndpointPattern[] = [];
   if (/\.(js|ts|jsx|tsx)$/i.test(filePath)) {
     languagePatterns = endpointPatterns.js;
   } else if (/\.py$/i.test(filePath)) {
@@ -193,6 +200,7 @@ function detectMissingRateLimiting(lines: string[], filePath: string): InsertVul
             const endpoint = line.trim();
             
             vulnerabilities.push({
+              repositoryId: 0, // Placeholder, will be set by GitHubAnalyzer
               type: "DoS: Missing Rate Limiting",
               severity: "moderate",
               path: filePath,
@@ -299,6 +307,7 @@ function detectResourceExhaustionIssues(lines: string[], filePath: string): Inse
         
         if (checkFunc(contextCode, line)) {
           vulnerabilities.push({
+            repositoryId: 0, // Placeholder, will be set by GitHubAnalyzer
             type: "DoS: Resource Exhaustion",
             severity: "critical",
             path: filePath,
@@ -440,6 +449,7 @@ function detectInfiniteLoopVulnerabilities(lines: string[], filePath: string): I
         
         if (checkFunc(contextCode, line)) {
           vulnerabilities.push({
+            repositoryId: 0, // Placeholder, will be set by GitHubAnalyzer
             type: "DoS: Potential Infinite Loop",
             severity: "critical",
             path: filePath,
@@ -761,7 +771,40 @@ function detectMemoryLeakVulnerabilities(lines: string[], filePath: string): Ins
 }
 
 /**
- * Detect missing input validation that could lead to DoS
+ * Detect missing input validation issues with AI analysis
+ */
+async function detectInputValidationIssuesWithAI(lines: string[], filePath: string, content: string): Promise<InsertVulnerability[]> {
+  const patternVulnerabilities = detectInputValidationIssues(lines, filePath);
+  const enhancedVulnerabilities: InsertVulnerability[] = [];
+  
+  for (const vulnerability of patternVulnerabilities) {
+    try {
+      // Use AI to analyze and provide remediation
+      const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+        vulnerability.vulnerableCode,
+        filePath,
+        'dos',
+        'Analyzing for missing input validation that could lead to processing large or malformed data causing Denial of Service'
+      );
+      
+      if (aiAnalysis.isVulnerable) {
+        enhancedVulnerabilities.push({
+          ...vulnerability,
+          remediation: aiAnalysis.remediation || getInputValidationRemediation(filePath),
+          description: aiAnalysis.explanation || vulnerability.description
+        });
+      }
+    } catch (error) {
+      console.error("AI analysis failed for input validation detection:", error);
+      enhancedVulnerabilities.push(vulnerability);
+    }
+  }
+  
+  return enhancedVulnerabilities;
+}
+
+/**
+ * Pattern-based detection of missing input validation issues (fallback method)
  */
 function detectInputValidationIssues(lines: string[], filePath: string): InsertVulnerability[] {
   const vulnerabilities: InsertVulnerability[] = [];
@@ -2220,11 +2263,13 @@ Best practices for timer management:
 Example timer registry implementation:
 const timerRegistryExample = `
 class TimerRegistry {
+  private timers: Set<NodeJS.Timeout>;
+  
   constructor() {
     this.timers = new Set();
   }
   
-  setTimeout(callback, delay) {
+  setTimeout(callback: () => void, delay: number): NodeJS.Timeout {
     const id = setTimeout(() => {
       this.timers.delete(id);
       callback();
@@ -2233,19 +2278,19 @@ class TimerRegistry {
     return id;
   }
   
-  setInterval(callback, delay) {
+  setInterval(callback: () => void, delay: number): NodeJS.Timeout {
     const id = setInterval(callback, delay);
     this.timers.add(id);
     return id;
   }
   
-  clearTimer(id) {
+  clearTimer(id: NodeJS.Timeout): void {
     clearTimeout(id);
     clearInterval(id);
     this.timers.delete(id);
   }
   
-  clearAll() {
+  clearAll(): void {
     this.timers.forEach(id => {
       clearTimeout(id);
       clearInterval(id);
