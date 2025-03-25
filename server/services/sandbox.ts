@@ -156,8 +156,9 @@ export class SandboxService {
       
       // Update sandbox logs with error
       const currentLogs = await this.getSandboxLogs(sandboxId);
+      const errorMessage = error instanceof Error ? error.message : String(error);
       await this.updateSandboxLogs(sandboxId, 
-        `${currentLogs}\n\nError during deployment: ${error.message || error}`
+        `${currentLogs}\n\nError during deployment: ${errorMessage}`
       );
       
       // Update status to failed
@@ -177,7 +178,7 @@ export class SandboxService {
         if (error) {
           console.error(`Command execution error: ${error.message}`);
           console.error(`stderr: ${stderr}`);
-          return reject(error);
+          return reject(new Error(`Command execution error: ${error.message}`));
         }
         
         resolve(stdout);
@@ -273,7 +274,8 @@ export class SandboxService {
           }
         } catch (error) {
           console.error("Error running attack simulation:", error);
-          attackResult = `Error running attack: ${error.message || error}\n\nPartial results may be available.`;
+          const errorMessage = error instanceof Error ? error.message : String(error);
+          attackResult = `Error running attack: ${errorMessage}\n\nPartial results may be available.`;
         }
       } else {
         // If no sandbox deployment was found, use pre-generated attack reports
@@ -290,7 +292,8 @@ export class SandboxService {
       return attackResult;
     } catch (error) {
       console.error("Error in attack simulation:", error);
-      return `Error simulating attack: ${error.message || error}`;
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      return `Error simulating attack: ${errorMessage}`;
     }
   }
   
@@ -341,7 +344,8 @@ export class SandboxService {
           attackLog.push(`6. Extracting accessible data from database`);
         }
       } catch (error) {
-        attackLog.push(`3. Error running automated SQL injection test: ${error.message}`);
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        attackLog.push(`3. Error running automated SQL injection test: ${errorMessage}`);
         attackLog.push(`4. Continuing with manual exploitation`);
       }
       
@@ -364,7 +368,8 @@ export class SandboxService {
       return attackLog.join('\n');
     } catch (error) {
       console.error("Error in SQL injection attack:", error);
-      return `Error running SQL injection attack: ${error.message || error}`;
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      return `Error running SQL injection attack: ${errorMessage}`;
     }
   }
   

@@ -435,6 +435,880 @@ Additionally:
       
       return vulnerabilities;
     }
+  },
+  {
+    name: "XXEVulnerabilityAgent",
+    description: "Detects XML External Entity (XXE) vulnerabilities",
+    analyzeFile: async (filePath: string, content: string) => {
+      const vulnerabilities: InsertVulnerability[] = [];
+      const lines = content.split('\n');
+      const patterns = [
+        /libxml_disable_entity_loader\(false\)/i,
+        /(?:xml|documentBuilder|saxParser)\.setFeature\(['"](.*?entity.*?)['"],\s*false\)/i,
+        /(?:<!DOCTYPE|<!ENTITY)\s+\w+\s+SYSTEM/i,
+        /\.parseXML\(.*(?:req\.body|req\.query|req\.params)/i,
+        /DOMParser\(\)\.parseFromString\(.*(?:req\.body|req\.query|req\.params)/i,
+        /libxml_use_internal_errors\(true\)/i,
+        /LIBXML_NOENT/i,
+        /\.parse\(.*['"]text\/xml['"]/i,
+        /simplexml_load_string\(/i,
+        /XML::parse\(/i
+      ];
+      
+      for (let i = 0; i < lines.length; i++) {
+        for (const pattern of patterns) {
+          if (pattern.test(lines[i])) {
+            // Check if no XXE protection is used
+            if ((!content.includes('LIBXML_NOENT') && !content.includes('DOCTYPE') && 
+                !content.includes('DISALLOW_DOCTYPE') && !content.includes('disableExternalResources')) || 
+                content.includes('libxml_disable_entity_loader(false)') ||
+                content.includes('entityExpansionLimit')) {
+              
+              const startLine = Math.max(0, i - 2);
+              const endLine = Math.min(lines.length - 1, i + 2);
+              const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+              
+              const remediation = `Implement proper XXE protection:
+\`\`\`javascript
+// For XML parsers in node.js, use:
+const parserOptions = {
+  resolveEntities: false,
+  nonet: true,
+  noent: false,
+  nocdata: true
+};
+
+// For libxml in PHP:
+libxml_disable_entity_loader(true);
+libxml_set_external_entity_loader(function() { return null; });
+
+// For Java:
+DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+dbf.setFeature("http://xml.org/sax/features/external-general-entities", false);
+dbf.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+\`\`\`
+
+Also:
+- Use JSON instead of XML when possible
+- Implement XML schema validation
+- Consider XML input sanitization
+- Use the latest library versions`;
+              
+              vulnerabilities.push({
+                repositoryId: 0, // Placeholder, will be set later
+                type: "XML External Entity (XXE)",
+                severity: "critical",
+                path: filePath,
+                lineStart: startLine + 1,
+                lineEnd: endLine + 1,
+                vulnerableCode,
+                remediation,
+                description: "XML External Entity (XXE) vulnerability detected. The application processes XML input without disabling external entity resolution, which could lead to disclosure of confidential data, server-side request forgery, port scanning, or denial of service.",
+                references: "OWASP Top 10: A4:2017 - XML External Entities\nCWE-611: Improper Restriction of XML External Entity Reference\nMITRE ATT&CK: T1203 - Exploitation for Client Execution",
+                status: "open"
+              });
+              
+              break;
+            }
+          }
+        }
+      }
+      
+      return vulnerabilities;
+    }
+  },
+  {
+    name: "RequestSmugglingAgent",
+    description: "Detects HTTP Request Smuggling vulnerabilities",
+    analyzeFile: async (filePath: string, content: string) => {
+      const vulnerabilities: InsertVulnerability[] = [];
+      const lines = content.split('\n');
+      const patterns = [
+        /Transfer-Encoding\s*:\s*chunked/i,
+        /Content-Length\s*:/i,
+        /http\.createServer\(\s*.*?\)/i,
+        /app\.use\(\s*bodyParser\s*.*?\)/i,
+        /app\.use\(\s*express\.urlencoded/i,
+        /app\.use\(\s*express\.json/i,
+        /server\.connection\(/i,
+        /new HttpServer\(/i,
+        /headers\[['"](transfer-encoding|content-length)['"]\]/i
+      ];
+      
+      for (let i = 0; i < lines.length; i++) {
+        for (const pattern of patterns) {
+          if (pattern.test(lines[i])) {
+            // Check if vulnerable to request smuggling
+            if (!content.includes('strict') && !content.includes('reject') && 
+                !content.includes('validator') && !content.includes('sanitize')) {
+              
+              const startLine = Math.max(0, i - 2);
+              const endLine = Math.min(lines.length - 1, i + 2);
+              const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+              
+              const remediation = `Implement protection against HTTP Request Smuggling:
+\`\`\`javascript
+// For Express.js applications:
+// Set strict header parsing
+const server = http.createServer({
+  insecureHTTPParser: false,
+  maxHeaderSize: 4096  // Limit header size
+}, app);
+
+// Use a reverse proxy with strict HTTP parsing
+// Configure your load balancer or gateway to reject ambiguous requests
+
+// Manual header validation middleware
+app.use((req, res, next) => {
+  const cl = req.headers['content-length'];
+  const te = req.headers['transfer-encoding'];
+  
+  // Reject requests with both headers
+  if (cl && te) {
+    return res.status(400).send('Invalid headers');
+  }
+  
+  // Validate content-length is a number
+  if (cl && !/^\\d+$/.test(cl)) {
+    return res.status(400).send('Invalid content-length');
+  }
+  
+  next();
+});
+\`\`\`
+
+Additionally:
+- Keep your web server and framework up to date
+- Use a single server architecture if possible
+- Configure servers to use the same HTTP parsing logic
+- Use HTTP/2 when possible`;
+              
+              vulnerabilities.push({
+                repositoryId: 0, // Placeholder, will be set later
+                type: "HTTP Request Smuggling",
+                severity: "critical",
+                path: filePath,
+                lineStart: startLine + 1,
+                lineEnd: endLine + 1,
+                vulnerableCode,
+                remediation,
+                description: "HTTP Request Smuggling vulnerability detected. The application may be vulnerable to request smuggling attacks due to inconsistent HTTP parsing between front-end and back-end servers, potentially leading to request queue poisoning, bypassing security controls, or gaining unauthorized access.",
+                references: "OWASP: HTTP Request Smuggling\nCWE-444: Inconsistent Interpretation of HTTP Requests\nMITRE ATT&CK: T1505 - Server Software Component",
+                status: "open"
+              });
+              
+              break;
+            }
+          }
+        }
+      }
+      
+      return vulnerabilities;
+    }
+  },
+  {
+    name: "WebCachePoisoningAgent",
+    description: "Detects Web Cache Poisoning vulnerabilities",
+    analyzeFile: async (filePath: string, content: string) => {
+      const vulnerabilities: InsertVulnerability[] = [];
+      const lines = content.split('\n');
+      const patterns = [
+        /cache-control|surrogate-control|max-age/i,
+        /res\.set\(['"](cache-control|surrogate-control)['"]/i,
+        /res\.header\(['"](cache-control|surrogate-control)['"]/i,
+        /res\.setHeader\(['"](cache-control|surrogate-control)['"]/i,
+        /req\.header\(['"](host|x-forwarded-host|x-host|referer)['"]\)/i,
+        /req\.headers\[['"](host|x-forwarded-host|x-host|referer)['"]\]/i,
+        /varnish|cloudfront|cloudflare|akamai|fastly/i,
+        /location\.href|location\.hash|location\.search/i
+      ];
+      
+      for (let i = 0; i < lines.length; i++) {
+        for (const pattern of patterns) {
+          if (pattern.test(lines[i])) {
+            // Check if cache poisoning possible
+            if (content.includes('cache') && !content.includes('Vary') && 
+                !content.includes('normalize') && !content.includes('validate')) {
+              
+              const startLine = Math.max(0, i - 2);
+              const endLine = Math.min(lines.length - 1, i + 2);
+              const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+              
+              const remediation = `Implement protection against Web Cache Poisoning:
+\`\`\`javascript
+// Use Vary header to differentiate cache entries
+// For Express.js applications:
+app.use((req, res, next) => {
+  // Cache varies based on these headers
+  res.setHeader('Vary', 'Origin, Accept-Encoding, Cookie, Authorization');
+  next();
+});
+
+// For specific endpoints that use headers:
+router.get('/example', (req, res) => {
+  // Validate headers used in the response
+  const host = req.headers.host;
+  if (!isValidHost(host)) {
+    return res.status(400).send('Invalid host header');
+  }
+  
+  // Set explicit caching headers
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.setHeader('Vary', 'Origin, Accept-Encoding, Host');
+  
+  // Use normalized values
+  const safeHost = normalizeHost(host);
+  res.send({ host: safeHost });
+});
+\`\`\`
+
+Additionally:
+- Avoid using unkeyed inputs in cacheable responses
+- Configure CDNs to ignore or sanitize unkeyed headers
+- Use hash-based cache keys for sensitive content
+- Implement proper input validation`;
+              
+              vulnerabilities.push({
+                repositoryId: 0, // Placeholder, will be set later
+                type: "Web Cache Poisoning",
+                severity: "high",
+                path: filePath,
+                lineStart: startLine + 1,
+                lineEnd: endLine + 1,
+                vulnerableCode,
+                remediation,
+                description: "Web Cache Poisoning vulnerability detected. The application may be vulnerable to cache poisoning due to improper handling of HTTP headers in cached responses, potentially allowing attackers to manipulate cached content served to other users.",
+                references: "OWASP: Web Cache Poisoning\nCWE-444: Inconsistent Interpretation of HTTP Requests\nMITRE ATT&CK: T1565.001 - Data Manipulation: Stored Data Manipulation",
+                status: "open"
+              });
+              
+              break;
+            }
+          }
+        }
+      }
+      
+      return vulnerabilities;
+    }
+  },
+  {
+    name: "ServerSideRequestForgeryAgent",
+    description: "Detects Server-Side Request Forgery (SSRF) vulnerabilities",
+    analyzeFile: async (filePath: string, content: string) => {
+      const vulnerabilities: InsertVulnerability[] = [];
+      const lines = content.split('\n');
+      const patterns = [
+        /(?:request|axios|fetch|http\.get|https\.get)\s*\(\s*.*?\$\{.*?\}/i,
+        /(?:request|axios|fetch|http\.get|https\.get)\s*\(\s*.*?(?:req\.body|req\.query|req\.params)/i,
+        /new URL\(\s*.*?(?:req\.body|req\.query|req\.params)/i,
+        /url\.parse\(\s*.*?(?:req\.body|req\.query|req\.params)/i,
+        /curl_exec\(\s*.*?(?:\$_GET|\$_POST|\$_REQUEST)/i,
+        /file_get_contents\(\s*.*?(?:\$_GET|\$_POST|\$_REQUEST)/i,
+        /\.request\(\s*.*?(?:req\.body|req\.query|req\.params)/i,
+        /\.url\s*=\s*.*?(?:req\.body|req\.query|req\.params)/i,
+      ];
+      
+      for (let i = 0; i < lines.length; i++) {
+        for (const pattern of patterns) {
+          if (pattern.test(lines[i])) {
+            // Check if no SSRF protection
+            if (!content.includes('whitelist') && !content.includes('allowlist') && 
+                !content.includes('validate') && !content.includes('dns.resolve')) {
+              
+              const startLine = Math.max(0, i - 2);
+              const endLine = Math.min(lines.length - 1, i + 2);
+              const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+              
+              const remediation = `Implement SSRF protection:
+\`\`\`javascript
+// Use URL validation with allowlisting:
+const { URL } = require('url');
+const validDomains = ['api.example.com', 'cdn.example.com'];
+
+function isValidUrl(input) {
+  try {
+    const url = new URL(input);
+    // Check URL protocol
+    if (url.protocol !== 'https:') {
+      return false;
+    }
+    
+    // Check against allowlisted domains
+    return validDomains.includes(url.hostname);
+    
+  } catch (err) {
+    return false; // Invalid URL format
+  }
+}
+
+// Use the validator when making requests:
+app.post('/proxy', (req, res) => {
+  const target = req.body.url;
+  
+  if (!isValidUrl(target)) {
+    return res.status(400).send('Invalid URL');
+  }
+  
+  // Safe to make the request
+  fetch(target)
+    .then(response => response.json())
+    .then(data => res.json(data))
+    .catch(err => res.status(500).send(err.message));
+});
+\`\`\`
+
+Additionally:
+- Block requests to internal IP ranges and localhost
+- Use an allow-list approach rather than a deny-list
+- Deploy network-level protections (firewall rules)
+- Use DNS resolution to verify hostnames before connecting
+- Implement request timeouts and rate limiting`;
+              
+              vulnerabilities.push({
+                repositoryId: 0, // Placeholder, will be set later
+                type: "Server-Side Request Forgery (SSRF)",
+                severity: "critical",
+                path: filePath,
+                lineStart: startLine + 1,
+                lineEnd: endLine + 1,
+                vulnerableCode,
+                remediation,
+                description: "Server-Side Request Forgery (SSRF) vulnerability detected. The application makes HTTP requests based on user input without proper validation, potentially allowing attackers to access internal services, scan the internal network, or perform request forgery attacks.",
+                references: "OWASP Top 10: A10:2021 - Server-Side Request Forgery\nCWE-918: Server-Side Request Forgery\nMITRE ATT&CK: T1505.003 - Server Software Component: Web Shell",
+                status: "open"
+              });
+              
+              break;
+            }
+          }
+        }
+      }
+      
+      return vulnerabilities;
+    }
+  },
+  {
+    name: "NoSQLInjectionAgent",
+    description: "Detects NoSQL injection vulnerabilities",
+    analyzeFile: async (filePath: string, content: string) => {
+      const vulnerabilities: InsertVulnerability[] = [];
+      const lines = content.split('\n');
+      const patterns = [
+        /(?:find|findOne)\(\s*\{\s*.*?\$\{.*?\}/i,
+        /(?:find|findOne)\(\s*\{\s*.*?(?:req\.body|req\.query|req\.params)/i,
+        /\.collection\(['"]\w+['"]?\)\.(?:find|findOne)\(\s*\{\s*.*?(?:req\.body|req\.query|req\.params)/i,
+        /Model\.(?:find|findOne)\(\s*\{\s*.*?(?:req\.body|req\.query|req\.params)/i,
+        /\$where\s*:\s*['"]function\(\)/i,
+        /\$where\s*:\s*.*?(?:req\.body|req\.query|req\.params)/i,
+        /\$regex\s*:/i,
+        /\$ne\s*:/i
+      ];
+      
+      for (let i = 0; i < lines.length; i++) {
+        for (const pattern of patterns) {
+          if (pattern.test(lines[i])) {
+            // Check if no protection
+            if (!content.includes('sanitize') && !content.includes('schema') && 
+                !content.includes('validate') && !content.includes('mongoose.Schema')) {
+              
+              const startLine = Math.max(0, i - 2);
+              const endLine = Math.min(lines.length - 1, i + 2);
+              const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+              
+              const remediation = `Implement NoSQL injection protection:
+\`\`\`javascript
+// Instead of:
+db.collection('users').find({ username: req.body.username });
+
+// Use strict type checking and sanitization:
+const { z } = require('zod');
+const schema = z.object({
+  username: z.string().min(3).max(50)
+});
+
+app.post('/user', (req, res) => {
+  try {
+    // Validate and sanitize input
+    const { username } = schema.parse(req.body);
+    
+    // Now safe to use in queries
+    db.collection('users').find({ username });
+  } catch (error) {
+    return res.status(400).send('Invalid input');
+  }
+});
+
+// For MongoDB specifically, avoid operator injections:
+// Instead of constructing query objects from user input:
+const query = { username: username };
+
+// Always validate user input types and convert properly:
+const query = { username: String(username) };
+
+// Avoid the $where operator with user input:
+// Instead use specific query operators and type-checked values
+\`\`\`
+
+Additionally:
+- Use MongoDB Object IDs when possible rather than user input
+- Implement proper error handling to avoid leaking database information
+- Consider using an ORM/ODM with parameterized queries
+- Apply strict schema validation`;
+              
+              vulnerabilities.push({
+                repositoryId: 0, // Placeholder, will be set later
+                type: "NoSQL Injection",
+                severity: "critical",
+                path: filePath,
+                lineStart: startLine + 1,
+                lineEnd: endLine + 1,
+                vulnerableCode,
+                remediation,
+                description: "NoSQL Injection vulnerability detected. The application constructs NoSQL database queries using unvalidated user input, allowing attackers to manipulate query logic and potentially bypass authentication, leak sensitive data, or modify database contents.",
+                references: "OWASP: NoSQL Injection\nCWE-943: Improper Neutralization of Special Elements in Data Query Logic\nMITRE ATT&CK: T1190 - Exploit Public-Facing Application",
+                status: "open"
+              });
+              
+              break;
+            }
+          }
+        }
+      }
+      
+      return vulnerabilities;
+    }
+  },
+  {
+    name: "CrossSiteRequestForgeryAgent",
+    description: "Detects Cross-Site Request Forgery (CSRF) vulnerabilities",
+    analyzeFile: async (filePath: string, content: string) => {
+      const vulnerabilities: InsertVulnerability[] = [];
+      const lines = content.split('\n');
+      const patterns = [
+        /app\.(?:post|put|delete|patch)\s*\(['"]/i,
+        /router\.(?:post|put|delete|patch)\s*\(['"]/i,
+        /session\s*:/i,
+        /cookie\s*:/i,
+        /express-session/i,
+        /bodyParser/i,
+        /app\.use\(\s*session/i
+      ];
+      
+      for (let i = 0; i < lines.length; i++) {
+        for (const pattern of patterns) {
+          if (pattern.test(lines[i])) {
+            // Check if no CSRF protection
+            if (!content.includes('csrf') && !content.includes('csurf') && 
+                !content.includes('same-origin') && !content.includes('xsrf')) {
+              
+              // Skip if this is a REST API with no session/cookie-based auth
+              if (content.includes('Content-Type: application/json') && 
+                  !content.includes('cookie') && !content.includes('session')) {
+                continue;
+              }
+              
+              const startLine = Math.max(0, i - 2);
+              const endLine = Math.min(lines.length - 1, i + 2);
+              const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+              
+              const remediation = `Implement CSRF protection:
+\`\`\`javascript
+// For Express.js:
+const csrf = require('csurf');
+const cookieParser = require('cookie-parser');
+
+// Setup middleware
+app.use(cookieParser());
+app.use(csrf({ cookie: true }));
+
+// Add CSRF token to all forms
+app.use((req, res, next) => {
+  res.locals.csrfToken = req.csrfToken();
+  next();
+});
+
+// In your form templates:
+// <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+// On the client side:
+// For AJAX requests, include the CSRF token in headers:
+const token = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+fetch('/api/resource', {
+  method: 'POST',
+  headers: {
+    'CSRF-Token': token,
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify(data)
+});
+\`\`\`
+
+Additional protections:
+- Set the SameSite attribute on cookies (SameSite=Strict)
+- Implement proper session management
+- Use anti-CSRF tokens for state-changing operations
+- Verify the Origin/Referer header for sensitive actions
+- Use custom request headers for APIs (X-Requested-With)`;
+              
+              vulnerabilities.push({
+                repositoryId: 0, // Placeholder, will be set later
+                type: "Cross-Site Request Forgery (CSRF)",
+                severity: "high",
+                path: filePath,
+                lineStart: startLine + 1,
+                lineEnd: endLine + 1,
+                vulnerableCode,
+                remediation,
+                description: "Cross-Site Request Forgery (CSRF) vulnerability detected. The application processes state-changing requests without proper verification that the request was intentionally sent by the user, potentially allowing attackers to trick users into performing unwanted actions.",
+                references: "OWASP Top 10: A8:2013 - Cross-Site Request Forgery\nCWE-352: Cross-Site Request Forgery\nMITRE ATT&CK: T1566 - Phishing",
+                status: "open"
+              });
+              
+              break;
+            }
+          }
+        }
+      }
+      
+      return vulnerabilities;
+    }
+  },
+  {
+    name: "PrototypePollutionAgent",
+    description: "Detects JavaScript Prototype Pollution vulnerabilities",
+    analyzeFile: async (filePath: string, content: string) => {
+      const vulnerabilities: InsertVulnerability[] = [];
+      const lines = content.split('\n');
+      const patterns = [
+        /Object\.assign\(.*?, .*?(?:req\.body|req\.query|req\.params)/i,
+        /\.\.\.(?:req\.body|req\.query|req\.params)/i,
+        /lodash\.merge\(.*?, .*?(?:req\.body|req\.query|req\.params)/i,
+        /(?:jQuery|$)\.extend\(.*?, .*?(?:req\.body|req\.query|req\.params)/i,
+        /Object\.setPrototypeOf\(/i,
+        /\.__proto__\s*=/i,
+        /\[['"]__proto__['"]\]\s*=/i,
+        /\.constructor\.prototype/i
+      ];
+      
+      for (let i = 0; i < lines.length; i++) {
+        for (const pattern of patterns) {
+          if (pattern.test(lines[i])) {
+            // Check if no prototype pollution protection
+            if (!content.includes('freeze') && !content.includes('Object.create(null)') && 
+                !content.includes('hasOwnProperty') && !content.includes('objectSanitize')) {
+              
+              const startLine = Math.max(0, i - 2);
+              const endLine = Math.min(lines.length - 1, i + 2);
+              const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+              
+              const remediation = `Implement Prototype Pollution protections:
+\`\`\`javascript
+// Freeze the Object prototype to prevent modifications
+Object.freeze(Object.prototype);
+
+// Use Object.create(null) for "clean" objects without prototype
+const cleanObj = Object.create(null);
+
+// Sanitize objects before merging/assigning:
+function sanitizeObject(obj) {
+  const result = {};
+  
+  // Only copy own properties, not prototype properties
+  for (const prop in obj) {
+    if (Object.prototype.hasOwnProperty.call(obj, prop)) {
+      // Skip dangerous properties
+      if (prop === '__proto__' || prop === 'constructor' || prop === 'prototype') {
+        continue;
+      }
+      
+      const value = obj[prop];
+      // Recursively sanitize nested objects
+      result[prop] = (value && typeof value === 'object') 
+        ? sanitizeObject(value) 
+        : value;
+    }
+  }
+  
+  return result;
+}
+
+// Use the sanitizer before merging input data
+app.post('/user', (req, res) => {
+  const safeData = sanitizeObject(req.body);
+  const user = Object.assign({}, userDefaults, safeData);
+  // ...
+});
+\`\`\`
+
+Additionally:
+- Use tools like safe-object-assign or lodash's _.merge with customizers
+- Implement JSON Schema validation for all inputs
+- Consider using immutable data structures
+- Avoid direct property access based on user input`;
+              
+              vulnerabilities.push({
+                repositoryId: 0, // Placeholder, will be set later
+                type: "Prototype Pollution",
+                severity: "high",
+                path: filePath,
+                lineStart: startLine + 1,
+                lineEnd: endLine + 1,
+                vulnerableCode,
+                remediation,
+                description: "Prototype Pollution vulnerability detected. The application merges or assigns user-controlled data to objects without proper sanitization, potentially allowing attackers to modify JavaScript object prototypes and execute arbitrary code or compromise application logic.",
+                references: "OWASP: Prototype Pollution\nCWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes\nMITRE ATT&CK: T1059.007 - Command and Scripting Interpreter: JavaScript",
+                status: "open"
+              });
+              
+              break;
+            }
+          }
+        }
+      }
+      
+      return vulnerabilities;
+    }
+  },
+  {
+    name: "ControlledDosTestAgent",
+    description: "Detects Denial of Service vulnerabilities",
+    analyzeFile: async (filePath: string, content: string) => {
+      const vulnerabilities: InsertVulnerability[] = [];
+      const lines = content.split('\n');
+      const patterns = [
+        /while\s*\(.*(?:user|input|req).*\)/i,
+        /for\s*\(.*(?:\.length|\.size).*\)/i,
+        /\.exec\(.*\*.*\)/i, // Catastrophic backtracking
+        /(?:\.map|\.filter|\.reduce|\.forEach)\s*\(\s*.*\s*=>\s*\{[\s\S]{100,}/i, // Large callback function
+        /(?<!\.)\s+sort\s*\(\s*\)/i, // Default sort without comparator
+        /new RegExp\s*\(\s*.*(?:user|input|req).*\)/i,
+        /\.match\s*\(\s*.*(?:user|input|req).*\)/i,
+        /JSON\.parse\s*\(\s*.*(?:user|input|req).*\)/i, // JSON bomb
+        /\.readFile\s*\(\s*.*(?:user|input|req).*\)/i, // File read without limits
+        /require\s*\(\s*.*(?:user|input|req).*\)/i // Arbitrary module loading
+      ];
+      
+      for (let i = 0; i < lines.length; i++) {
+        for (const pattern of patterns) {
+          if (pattern.test(lines[i])) {
+            // Check if no DoS protection
+            if (!content.includes('timeout') && !content.includes('limit') && 
+                !content.includes('maxLength') && !content.includes('maxSize')) {
+              
+              const startLine = Math.max(0, i - 2);
+              const endLine = Math.min(lines.length - 1, i + 2);
+              const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+              
+              const remediation = `Implement Denial of Service protections:
+\`\`\`javascript
+// For express applications, set timeouts:
+const express = require('express');
+const app = express();
+
+// Apply request timeouts
+app.use((req, res, next) => {
+  res.setTimeout(30000, () => {
+    res.status(408).send('Request timeout');
+  });
+  next();
+});
+
+// Limit request body size
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
+
+// For regex, use safe patterns and timeouts:
+function safeRegexMatch(pattern, input, timeoutMs = 1000) {
+  // Set a timeout for regex execution
+  const limited = new RegExp(pattern);
+  const startTime = Date.now();
+  
+  return new Promise((resolve) => {
+    const timeout = setTimeout(() => {
+      resolve(null); // Timed out
+    }, timeoutMs);
+    
+    try {
+      const result = limited.exec(input);
+      clearTimeout(timeout);
+      resolve(result);
+    } catch (error) {
+      clearTimeout(timeout);
+      resolve(null);
+    }
+  });
+}
+
+// For loops with user input:
+function safeIteration(items, callback, maxItems = 1000) {
+  // Limit the number of items to process
+  const limited = items.slice(0, maxItems);
+  return limited.map(callback);
+}
+
+// For JSON parsing:
+function safeJsonParse(input, maxSize = 100000) {
+  if (input.length > maxSize) {
+    throw new Error('Input too large');
+  }
+  return JSON.parse(input);
+}
+
+// For file operations:
+const fs = require('fs');
+function safeReadFile(path, options, maxSize = 10 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    fs.stat(path, (err, stats) => {
+      if (err) return reject(err);
+      
+      if (stats.size > maxSize) {
+        return reject(new Error('File too large'));
+      }
+      
+      fs.readFile(path, options, (err, data) => {
+        if (err) return reject(err);
+        resolve(data);
+      });
+    });
+  });
+}
+\`\`\`
+
+Additionally:
+- Implement rate limiting for API endpoints
+- Use pagination for large data sets
+- Consider using worker threads for CPU-intensive operations
+- Monitor server resource usage and implement circuit breakers
+- Use proper input validation to prevent malicious inputs`;
+              
+              vulnerabilities.push({
+                repositoryId: 0, // Placeholder, will be set later
+                type: "Denial of Service",
+                severity: "high",
+                path: filePath,
+                lineStart: startLine + 1,
+                lineEnd: endLine + 1,
+                vulnerableCode,
+                remediation,
+                description: "Denial of Service vulnerability detected. The application processes user input without proper resource constraints, potentially allowing attackers to consume excessive CPU, memory, or disk resources and render the service unavailable for legitimate users.",
+                references: "OWASP: Denial of Service\nCWE-400: Uncontrolled Resource Consumption\nMITRE ATT&CK: T1499 - Endpoint Denial of Service",
+                status: "open"
+              });
+              
+              break;
+            }
+          }
+        }
+      }
+      
+      return vulnerabilities;
+    }
+  },
+  {
+    name: "JwtVulnerabilityAgent",
+    description: "Detects JWT token vulnerabilities",
+    analyzeFile: async (filePath: string, content: string) => {
+      const vulnerabilities: InsertVulnerability[] = [];
+      const lines = content.split('\n');
+      const patterns = [
+        /jwt\.sign\s*\(\s*.*,\s*['"`].*['"`]/i, // Hard-coded secret
+        /jwt\.sign\s*\(\s*.*,\s*process\.env\..*,\s*\{\s*.*algorithm\s*:\s*['"`]none['"`]/i, // 'none' algorithm
+        /jwt\.sign\s*\(\s*.*,\s*process\.env\..*,\s*\{\s*.*algorithm\s*:\s*['"`]HS256['"`]/i, // HS256 with potential issues
+        /jwt\.verify\s*\(\s*.*,\s*['"`].*['"`]/i, // Hard-coded secret in verify
+        /jsonwebtoken(?!.*\.verify|\!.*expiresIn)/i, // JWT without expiration
+        /authorization\s*:\s*['"`]Bearer\s+/i, // JWT in auth header with potential issues
+      ];
+      
+      for (let i = 0; i < lines.length; i++) {
+        for (const pattern of patterns) {
+          if (pattern.test(lines[i])) {
+            // Check for vulnerable JWT implementation
+            if (!content.includes('expiresIn') || 
+                content.includes('algorithm: "none"') ||
+                content.includes('jwt.sign') && !content.includes('jwtSecret') && 
+                !content.includes('process.env')) {
+              
+              const startLine = Math.max(0, i - 2);
+              const endLine = Math.min(lines.length - 1, i + 2);
+              const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+              
+              const remediation = `Implement secure JWT practices:
+\`\`\`javascript
+// Use environment variables for secrets
+const jwtSecret = process.env.JWT_SECRET;
+if (!jwtSecret) {
+  throw new Error('JWT_SECRET environment variable is required');
+}
+
+// Use strong algorithms and set expiration
+const token = jwt.sign(
+  { userId: user.id, role: user.role },
+  jwtSecret,
+  { 
+    algorithm: 'RS256', // Prefer RS256 over HS256 when possible
+    expiresIn: '1h',    // Always set a reasonable expiration
+    notBefore: '0s',    // Optional: when the token starts being valid
+    jwtid: uuidv4(),    // Optional: unique token ID for revocation
+    audience: 'https://api.example.com', // Intended recipient
+    issuer: 'https://auth.example.com'   // Token issuer
+  }
+);
+
+// Verify tokens with all security checks
+try {
+  const payload = jwt.verify(token, jwtSecret, {
+    algorithms: ['RS256'], // Restrict to secure algorithms
+    audience: 'https://api.example.com',
+    issuer: 'https://auth.example.com'
+  });
+  
+  // Check if token has been revoked (if using a blacklist)
+  if (await isTokenRevoked(payload.jti)) {
+    throw new Error('Token has been revoked');
+  }
+  
+  // Process the valid token...
+  
+} catch (error) {
+  // Handle different verification errors appropriately
+  if (error.name === 'TokenExpiredError') {
+    return res.status(401).send('Token expired');
+  }
+  return res.status(401).send('Invalid token');
+}
+\`\`\`
+
+Additional security measures:
+- Store secrets securely (not in code/config files)
+- Use asymmetric keys (public/private) with RS256 when possible
+- Implement token refresh mechanism
+- Consider using a token blacklist/revocation mechanism
+- Keep token payloads small and don't store sensitive data
+- Set appropriate security headers (e.g., Cache-Control: no-store)`;
+              
+              vulnerabilities.push({
+                repositoryId: 0, // Placeholder, will be set later
+                type: "JWT Security",
+                severity: "high",
+                path: filePath,
+                lineStart: startLine + 1,
+                lineEnd: endLine + 1,
+                vulnerableCode,
+                remediation,
+                description: "JWT security vulnerability detected. The application uses JSON Web Tokens with insecure practices such as hard-coded secrets, weak algorithms, or missing expiration times, potentially allowing attackers to forge or manipulate tokens to gain unauthorized access.",
+                references: "OWASP: JSON Web Token Security Cheat Sheet\nCWE-345: Insufficient Verification of Data Authenticity\nMITRE ATT&CK: T1528 - Steal Application Access Token",
+                status: "open"
+              });
+              
+              break;
+            }
+          }
+        }
+      }
+      
+      return vulnerabilities;
+    }
   }
 ];
 
