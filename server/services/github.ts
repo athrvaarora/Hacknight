@@ -2,7 +2,7 @@ import axios from "axios";
 import { Repository, InsertVulnerability } from "@shared/schema";
 import { storage } from "../storage";
 import { sandboxService } from "./sandbox";
-import { securityAgents } from "./security_agents";
+import { securityAgents } from "./security_agents/index";
 
 // Create GitHub API client with appropriate headers
 const githubClient = axios.create({
