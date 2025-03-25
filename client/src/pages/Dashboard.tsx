@@ -58,7 +58,7 @@ const Dashboard: React.FC = () => {
       case 'codeAnalysis':
         return <CodeAnalysis repository={repository} vulnerabilities={vulnerabilities} />;
       case 'sandbox':
-        return <Sandbox repository={repository} sandbox={sandbox} />;
+        return <Sandbox repository={repository} sandbox={sandbox} vulnerabilities={vulnerabilities} />;
       case 'vulnerabilities':
         return <Vulnerabilities repository={repository} vulnerabilities={vulnerabilities} />;
       default:

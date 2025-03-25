@@ -14,7 +14,8 @@ import {
   RefreshCw, 
   Play, 
   ShieldAlert, 
-  Loader2 
+  Loader2,
+  CheckCircle2
 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
