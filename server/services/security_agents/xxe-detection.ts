@@ -140,13 +140,16 @@ function checkXmlParserVulnerabilities(lines: string[], filePath: string): Inser
     let isVulnerable = false;
     let vulnerabilityType = '';
     
+    // Get the full file content as a string for context checking
+    const fileContent = lines.join('\n');
+    
     if (/\.(java|jsp)$/i.test(filePath)) {
       // Java-specific XXE patterns
       if (
         (/DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|SAXBuilder|SAXReader/.test(line) && 
          !/(setFeature|setProperty).*FEATURE_SECURE_PROCESSING/.test(line) &&
          !/(setFeature|setProperty).*DTD/.test(line)) ||
-        (/\.parse\s*\(/.test(line) && !/(setFeature|setProperty).*DISALLOW_DTD/.test(content)) ||
+        (/\.parse\s*\(/.test(line) && !/(setFeature|setProperty).*DISALLOW_DTD/.test(fileContent)) ||
         (/\.setValidating\s*\(\s*true\s*\)/.test(line)) ||
         (/\.setExpandEntityReferences\s*\(\s*true\s*\)/.test(line))
       ) {
@@ -160,7 +163,7 @@ function checkXmlParserVulnerabilities(lines: string[], filePath: string): Inser
          !/resolve_entities\s*=\s*False/.test(line) &&
          !/no_network\s*=\s*True/.test(line)) ||
         (/lxml\.etree\.parse/.test(line) && !/resolve_entities\s*=\s*False/.test(line)) ||
-        (/\.parse\s*\(/.test(line) && !/XMLParser\([^)]*resolve_entities\s*=\s*False/.test(content)) ||
+        (/\.parse\s*\(/.test(line) && !/XMLParser\([^)]*resolve_entities\s*=\s*False/.test(fileContent)) ||
         (/BeautifulSoup\(/.test(line) && /lxml/.test(line))
       ) {
         isVulnerable = true;
@@ -170,12 +173,12 @@ function checkXmlParserVulnerabilities(lines: string[], filePath: string): Inser
       // PHP-specific XXE patterns
       if (
         (/SimpleXML|DOMDocument|XMLReader/.test(line) && 
-         !/LIBXML_NOENT/.test(content) && 
-         !/libxml_disable_entity_loader\s*\(\s*true\s*\)/.test(content)) ||
+         !/LIBXML_NOENT/.test(fileContent) && 
+         !/libxml_disable_entity_loader\s*\(\s*true\s*\)/.test(fileContent)) ||
         (/->load\s*\(/.test(line) && 
-         !/LIBXML_NOENT/.test(content)) ||
+         !/LIBXML_NOENT/.test(fileContent)) ||
         (/simplexml_load_string|simplexml_load_file/.test(line) && 
-         !/LIBXML_NOENT/.test(content))
+         !/LIBXML_NOENT/.test(fileContent))
       ) {
         isVulnerable = true;
         vulnerabilityType = 'PHP XML Parser';
@@ -184,10 +187,10 @@ function checkXmlParserVulnerabilities(lines: string[], filePath: string): Inser
       // JavaScript/TypeScript-specific XXE patterns
       if (
         (/DOMParser|parseXML|XML\.parse|\.parseXML\s*\(/.test(line) && 
-         !/noent\s*:\s*false/.test(content)) ||
-        (/libxmljs/.test(line) && !/noent\s*:\s*false/.test(content)) ||
-        (/\.parseXml\s*\(/.test(line) && !/noent\s*:\s*false/.test(content)) ||
-        (/\.fromXML\s*\(/.test(line) && !/noent\s*:\s*false/.test(content))
+         !/noent\s*:\s*false/.test(fileContent)) ||
+        (/libxmljs/.test(line) && !/noent\s*:\s*false/.test(fileContent)) ||
+        (/\.parseXml\s*\(/.test(line) && !/noent\s*:\s*false/.test(fileContent)) ||
+        (/\.fromXML\s*\(/.test(line) && !/noent\s*:\s*false/.test(fileContent))
       ) {
         isVulnerable = true;
         vulnerabilityType = 'JavaScript XML Parser';
@@ -199,7 +202,7 @@ function checkXmlParserVulnerabilities(lines: string[], filePath: string): Inser
          !/noent\s*=\s*false/.test(line) && 
          !/NOENT/.test(line)) ||
         (/REXML::Document\.new\s*\(/.test(line) && 
-         !/entity_expansion_limit\s*=\s*0/.test(content))
+         !/entity_expansion_limit\s*=\s*0/.test(fileContent))
       ) {
         isVulnerable = true;
         vulnerabilityType = 'Ruby XML Parser';

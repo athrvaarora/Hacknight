@@ -13,6 +13,11 @@ import { JwtSecurityAgent } from './jwt-security';
 import { DoSProtectionAgent } from './dos-protection';
 import { WebCachePoisoningAgent } from './web-cache-poisoning';
 import { HttpRequestSmugglingAgent } from './http-request-smuggling';
+import { CommandInjectionAgent } from './command-injection';
+import { XxeDetectionAgent } from './xxe-detection';
+import { CsrfDetectionAgent } from './csrf-detection';
+import { PathTraversalAgent } from './path-traversal';
+import { NoSqlInjectionAgent } from './nosql-injection';
 
 export const securityAgents = [
   HostHeaderInjectionAgent,
@@ -29,5 +34,10 @@ export const securityAgents = [
   JwtSecurityAgent,
   DoSProtectionAgent,
   WebCachePoisoningAgent,
-  HttpRequestSmugglingAgent
+  HttpRequestSmugglingAgent,
+  CommandInjectionAgent,
+  XxeDetectionAgent,
+  CsrfDetectionAgent,
+  PathTraversalAgent,
+  NoSqlInjectionAgent
 ];
