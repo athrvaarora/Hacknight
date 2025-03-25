@@ -1,5 +1,6 @@
 import { InsertVulnerability } from "@shared/schema";
 import { AnalysisAgent } from '../github';
+import { aiAnalyzer } from '../ai-analyzer';
 
 /**
  * DoS Protection Agent
@@ -20,7 +21,7 @@ import { AnalysisAgent } from '../github';
 export const DoSProtectionAgent: AnalysisAgent = {
   name: "DoSProtectionAgent",
   description: "Advanced Denial of Service vulnerability detection with appropriate safeguards",
-  analyzeFile: async (filePath: string, content: string) => {
+  async analyzeFile(filePath: string, content: string): Promise<InsertVulnerability[]> {
     const vulnerabilities: InsertVulnerability[] = [];
     
     // Skip files that aren't relevant to DoS analysis
@@ -32,13 +33,13 @@ export const DoSProtectionAgent: AnalysisAgent = {
     
     // Analyze code for DoS vulnerabilities
     const dosVulnerabilities = [
-      ...detectMissingRateLimiting(lines, filePath),
-      ...detectResourceExhaustionIssues(lines, filePath),
-      ...detectInfiniteLoopVulnerabilities(lines, filePath),
-      ...detectRegexDoSVulnerabilities(lines, filePath),
-      ...detectMissingTimeouts(lines, filePath),
-      ...detectMemoryLeakVulnerabilities(lines, filePath),
-      ...detectInputValidationIssues(lines, filePath)
+      ...await detectMissingRateLimitingWithAI(lines, filePath, content),
+      ...await detectResourceExhaustionWithAI(lines, filePath, content),
+      ...await detectInfiniteLoopVulnerabilitiesWithAI(lines, filePath, content),
+      ...await detectRegexDoSVulnerabilitiesWithAI(lines, filePath, content),
+      ...await detectMissingTimeoutsWithAI(lines, filePath, content),
+      ...await detectMemoryLeakVulnerabilitiesWithAI(lines, filePath, content),
+      ...await detectInputValidationIssuesWithAI(lines, filePath, content)
     ];
     
     // Add repository ID placeholder to be filled later
@@ -102,6 +103,42 @@ function isRelevantForDoSAnalysis(filePath: string, content: string): boolean {
 /**
  * Detect missing rate limiting in API endpoints
  * Rate limiting is a critical protection against DoS attacks
+ */
+/**
+ * Detect missing rate limiting with AI analysis
+ */
+async function detectMissingRateLimitingWithAI(lines: string[], filePath: string, content: string): Promise<InsertVulnerability[]> {
+  const patternVulnerabilities = detectMissingRateLimiting(lines, filePath);
+  const enhancedVulnerabilities: InsertVulnerability[] = [];
+  
+  for (const vulnerability of patternVulnerabilities) {
+    try {
+      // Use AI to analyze and provide remediation
+      const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+        vulnerability.vulnerableCode,
+        filePath,
+        'dos',
+        'Analyzing for missing rate limiting in API endpoints that could lead to Denial of Service vulnerabilities'
+      );
+      
+      if (aiAnalysis.isVulnerable) {
+        enhancedVulnerabilities.push({
+          ...vulnerability,
+          remediation: aiAnalysis.remediation || getRateLimitingRemediation(filePath),
+          description: aiAnalysis.explanation || vulnerability.description
+        });
+      }
+    } catch (error) {
+      console.error("AI analysis failed for DoS rate limiting detection:", error);
+      enhancedVulnerabilities.push(vulnerability);
+    }
+  }
+  
+  return enhancedVulnerabilities;
+}
+
+/**
+ * Pattern-based detection of missing rate limiting (fallback method)
  */
 function detectMissingRateLimiting(lines: string[], filePath: string): InsertVulnerability[] {
   const vulnerabilities: InsertVulnerability[] = [];
@@ -179,7 +216,40 @@ function detectMissingRateLimiting(lines: string[], filePath: string): InsertVul
 }
 
 /**
- * Detect resource exhaustion issues
+ * Detect resource exhaustion issues with AI analysis
+ */
+async function detectResourceExhaustionWithAI(lines: string[], filePath: string, content: string): Promise<InsertVulnerability[]> {
+  const patternVulnerabilities = detectResourceExhaustionIssues(lines, filePath);
+  const enhancedVulnerabilities: InsertVulnerability[] = [];
+  
+  for (const vulnerability of patternVulnerabilities) {
+    try {
+      // Use AI to analyze and provide remediation
+      const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+        vulnerability.vulnerableCode,
+        filePath,
+        'dos',
+        'Analyzing for resource exhaustion vulnerabilities including unbounded data structures, memory allocations, or file operations that could lead to Denial of Service'
+      );
+      
+      if (aiAnalysis.isVulnerable) {
+        enhancedVulnerabilities.push({
+          ...vulnerability,
+          remediation: aiAnalysis.remediation || getResourceExhaustionRemediation(filePath, vulnerability.description),
+          description: aiAnalysis.explanation || vulnerability.description
+        });
+      }
+    } catch (error) {
+      console.error("AI analysis failed for DoS resource exhaustion detection:", error);
+      enhancedVulnerabilities.push(vulnerability);
+    }
+  }
+  
+  return enhancedVulnerabilities;
+}
+
+/**
+ * Pattern-based detection of resource exhaustion issues (fallback method)
  */
 function detectResourceExhaustionIssues(lines: string[], filePath: string): InsertVulnerability[] {
   const vulnerabilities: InsertVulnerability[] = [];
@@ -249,7 +319,40 @@ function detectResourceExhaustionIssues(lines: string[], filePath: string): Inse
 }
 
 /**
- * Detect potential infinite loop vulnerabilities
+ * Detect infinite loop vulnerabilities with AI analysis
+ */
+async function detectInfiniteLoopVulnerabilitiesWithAI(lines: string[], filePath: string, content: string): Promise<InsertVulnerability[]> {
+  const patternVulnerabilities = detectInfiniteLoopVulnerabilities(lines, filePath);
+  const enhancedVulnerabilities: InsertVulnerability[] = [];
+  
+  for (const vulnerability of patternVulnerabilities) {
+    try {
+      // Use AI to analyze and provide remediation
+      const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+        vulnerability.vulnerableCode,
+        filePath,
+        'dos',
+        'Analyzing for infinite loop vulnerabilities that could lead to CPU exhaustion and Denial of Service'
+      );
+      
+      if (aiAnalysis.isVulnerable) {
+        enhancedVulnerabilities.push({
+          ...vulnerability,
+          remediation: aiAnalysis.remediation || getInfiniteLoopRemediation(filePath),
+          description: aiAnalysis.explanation || vulnerability.description
+        });
+      }
+    } catch (error) {
+      console.error("AI analysis failed for infinite loop detection:", error);
+      enhancedVulnerabilities.push(vulnerability);
+    }
+  }
+  
+  return enhancedVulnerabilities;
+}
+
+/**
+ * Pattern-based detection of infinite loop vulnerabilities (fallback method)
  */
 function detectInfiniteLoopVulnerabilities(lines: string[], filePath: string): InsertVulnerability[] {
   const vulnerabilities: InsertVulnerability[] = [];
