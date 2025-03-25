@@ -557,6 +557,7 @@ function detectRegexDoSVulnerabilities(lines: string[], filePath: string): Inser
           
           if (hasUserInput) {
             vulnerabilities.push({
+              repositoryId: 0, // Placeholder, will be set by GitHubAnalyzer
               type: "DoS: Regex Denial of Service (ReDoS)",
               severity: "critical",
               path: filePath,
@@ -648,6 +649,7 @@ function detectMissingTimeouts(lines: string[], filePath: string): InsertVulnera
         
         if (checkFunc(contextCode)) {
           vulnerabilities.push({
+            repositoryId: 0, // Placeholder, will be set by GitHubAnalyzer
             type: "DoS: Missing Operation Timeout",
             severity: "moderate",
             path: filePath,
@@ -751,6 +753,7 @@ function detectMemoryLeakVulnerabilities(lines: string[], filePath: string): Ins
         
         if (checkFunc(contextCode)) {
           vulnerabilities.push({
+            repositoryId: 0, // Placeholder, will be set by GitHubAnalyzer
             type: "DoS: Memory Leak",
             severity: "moderate",
             path: filePath,
@@ -849,6 +852,7 @@ function detectInputValidationIssues(lines: string[], filePath: string): InsertV
         
         if (checkFunc(contextCode, line)) {
           vulnerabilities.push({
+            repositoryId: 0, // Placeholder, will be set by GitHubAnalyzer
             type: "DoS: Missing Input Validation",
             severity: "moderate",
             path: filePath,
