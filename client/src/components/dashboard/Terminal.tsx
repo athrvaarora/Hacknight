@@ -1,7 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
-import { cn } from "@/lib/utils";
-import { motion } from "framer-motion";
-import { fadeIn } from "@/lib/animation-variants";
+import React, { useEffect, useRef } from "react";
+import { TerminalIcon } from "lucide-react";
 
 interface TerminalProps extends React.HTMLAttributes<HTMLDivElement> {
   logs: string;
@@ -15,68 +13,68 @@ interface TerminalProps extends React.HTMLAttributes<HTMLDivElement> {
 export function Terminal({ 
   logs, 
   autoScroll = true, 
-  className, 
-  showHeader = true,
-  title = "Sandbox Terminal",
-  animationDelay = 0.3,
+  className = "", 
+  showHeader = false,
+  title = "Terminal",
+  animationDelay,
   ...props 
 }: TerminalProps) {
   const terminalRef = useRef<HTMLDivElement>(null);
-  const [formattedLogs, setFormattedLogs] = useState<string[]>([]);
-  
-  // Process the logs
+  const [displayedLogs, setDisplayedLogs] = React.useState<string>(logs);
+
+  // Scroll to bottom when logs change if autoScroll is true
   useEffect(() => {
-    if (!logs) {
-      setFormattedLogs(["Terminal ready..."]);
-      return;
-    }
-    
-    // Split by newlines and filter empty lines
-    const processedLogs = logs.split('\n').filter(line => line.trim() !== '');
-    setFormattedLogs(processedLogs);
-    
-    // Scroll to bottom when logs change
     if (autoScroll && terminalRef.current) {
       terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
     }
   }, [logs, autoScroll]);
-  
+
+  // Simulate typing animation with delay
+  useEffect(() => {
+    if (animationDelay && logs) {
+      const lines = logs.split('\n');
+      let currentLines: string[] = [];
+      
+      const interval = setInterval(() => {
+        if (currentLines.length < lines.length) {
+          currentLines.push(lines[currentLines.length]);
+          setDisplayedLogs(currentLines.join('\n'));
+        } else {
+          clearInterval(interval);
+        }
+      }, animationDelay);
+      
+      return () => clearInterval(interval);
+    } else {
+      setDisplayedLogs(logs);
+    }
+  }, [logs, animationDelay]);
+
   return (
-    <motion.div 
-      variants={fadeIn('up', 'tween', animationDelay, 0.8)}
-      className={cn(
-        "bg-background-dark rounded-lg border border-white/10 text-foreground font-mono text-sm overflow-hidden",
-        className
-      )}
+    <div
+      className={`rounded-lg border border-border overflow-hidden bg-background-dark ${className}`}
       {...props}
     >
       {showHeader && (
-        <div className="flex items-center justify-start px-4 py-2 bg-background border-b border-white/10">
-          <div className="flex space-x-2">
-            <div className="w-3 h-3 rounded-full bg-red-500"></div>
-            <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
-            <div className="w-3 h-3 rounded-full bg-green-500"></div>
+        <div className="flex items-center justify-between bg-card p-2 px-4 border-b border-border">
+          <div className="flex items-center">
+            <TerminalIcon className="h-4 w-4 mr-2 text-primary" />
+            <span className="text-sm font-medium">{title}</span>
           </div>
-          <div className="ml-4 text-xs text-muted-foreground">{title}</div>
+          <div className="flex space-x-1">
+            <div className="w-2 h-2 rounded-full bg-red-500"></div>
+            <div className="w-2 h-2 rounded-full bg-yellow-500"></div>
+            <div className="w-2 h-2 rounded-full bg-green-500"></div>
+          </div>
         </div>
       )}
-      
-      <div 
+      <div
         ref={terminalRef}
-        className="p-4 h-[300px] overflow-auto"
+        className="p-4 font-mono text-sm text-green-400 overflow-auto h-64 whitespace-pre-wrap"
+        style={{ backgroundColor: "#1a1a1a" }}
       >
-        {formattedLogs.length > 0 ? (
-          formattedLogs.map((line, i) => (
-            <div key={i} className="mb-1">
-              <span className="text-primary mr-2">$</span> {line}
-            </div>
-          ))
-        ) : (
-          <div className="text-muted-foreground">Terminal ready...</div>
-        )}
+        {displayedLogs || "No logs available"}
       </div>
-    </motion.div>
+    </div>
   );
 }
-
-export default Terminal;

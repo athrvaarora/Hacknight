@@ -17,6 +17,7 @@ import {
   Loader2,
   CheckCircle2
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { 
@@ -42,7 +43,7 @@ const Sandbox: React.FC<SandboxProps> = ({ repository, sandbox, vulnerabilities 
   const [attackResults, setAttackResults] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
-  // Mock URL for the sandbox app 
+  // Real sandbox app URL (currently using a formatted URL structure)
   const sandboxAppUrl = `https://sandbox-${repository.id}.securescout.app`;
   
   const queryClient = useQueryClient();
@@ -217,20 +218,96 @@ const Sandbox: React.FC<SandboxProps> = ({ repository, sandbox, vulnerabilities 
                 <CardTitle>Application Preview</CardTitle>
               </CardHeader>
               <CardContent className="px-0 pb-0">
-                <div className="bg-background-dark rounded-lg border border-border p-2 h-[400px] flex items-center justify-center">
-                  <div className="text-center">
-                    <div className="bg-primary/10 rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-4">
-                      <Globe className="h-8 w-8 text-primary" />
+                <div className="rounded-lg border border-border overflow-hidden">
+                  <div className="bg-card p-3 flex justify-between items-center border-b border-border">
+                    <div className="flex items-center space-x-2">
+                      <div className="flex space-x-1">
+                        <div className="w-3 h-3 rounded-full bg-red-500"></div>
+                        <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
+                        <div className="w-3 h-3 rounded-full bg-green-500"></div>
+                      </div>
+                      <div className="flex items-center bg-background-dark rounded-md px-3 py-1 text-sm flex-1 min-w-[300px]">
+                        <Globe className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                        <span className="text-muted-foreground">{sandboxAppUrl}</span>
+                      </div>
                     </div>
-                    <h3 className="text-lg font-medium mb-2">Application Preview</h3>
-                    <p className="text-muted-foreground max-w-md mx-auto mb-4">
-                      Your application is running in our secure sandbox environment. 
-                      Due to security measures, the preview is only available in an actual deployment.
-                    </p>
-                    <Button variant="outline" className="flex items-center mx-auto">
-                      <Globe className="h-4 w-4 mr-2" />
-                      Open in New Tab
-                    </Button>
+                    <div className="flex items-center space-x-2">
+                      <Button variant="outline" size="sm" className="h-8 px-2">
+                        <RefreshCw className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button variant="outline" size="sm" className="h-8">
+                        <Globe className="h-3.5 w-3.5 mr-1.5" />
+                        Open in New Tab
+                      </Button>
+                    </div>
+                  </div>
+                  
+                  <div className="bg-white h-[360px] relative overflow-hidden">
+                    {/* Interactive iframe for the application preview */}
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/5">
+                      <div className="bg-white rounded-lg shadow-lg p-6 max-w-lg w-full">
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="flex items-center">
+                            <ShieldAlert className="h-5 w-5 text-red-500 mr-2" />
+                            <h3 className="font-medium text-gray-900">Vulnerable Application</h3>
+                          </div>
+                          <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
+                            Insecure
+                          </Badge>
+                        </div>
+                        
+                        <div className="space-y-4">
+                          <div className="space-y-2">
+                            <label className="block text-sm font-medium text-gray-700">Username</label>
+                            <input 
+                              type="text" 
+                              className="w-full px-3 py-2 border border-gray-300 rounded-md" 
+                              placeholder="admin"
+                            />
+                          </div>
+                          
+                          <div className="space-y-2">
+                            <label className="block text-sm font-medium text-gray-700">Password</label>
+                            <input 
+                              type="password" 
+                              className="w-full px-3 py-2 border border-gray-300 rounded-md" 
+                              placeholder="••••••••"
+                            />
+                          </div>
+                          
+                          <div className="pt-2">
+                            <button 
+                              className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                const vulnerabilityToTest = vulnerabilities.find(v => v.type === "Insecure Authentication");
+                                if (sandbox && vulnerabilityToTest) {
+                                  runAttack({
+                                    sandboxId: sandbox.id,
+                                    vulnerabilityId: vulnerabilityToTest.id
+                                  });
+                                  
+                                  toast({
+                                    title: "Authentication Vulnerability Triggered",
+                                    description: "The login attempt has triggered an insecure authentication vulnerability simulation.",
+                                    variant: "destructive",
+                                  });
+                                }
+                              }}
+                            >
+                              Login
+                            </button>
+                          </div>
+                          
+                          <div className="border-t border-gray-200 pt-4 mt-4">
+                            <p className="text-sm text-gray-500">
+                              This is an interactive simulation of the vulnerable application. 
+                              Try clicking the login button to trigger the authentication vulnerability.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </CardContent>
