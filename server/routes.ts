@@ -6,71 +6,7 @@ import { githubUrlSchema, insertRepositorySchema } from "@shared/schema";
 import { githubAnalyzer } from "./services/github";
 import { sandboxService } from "./services/sandbox";
 
-// Mock vulnerability data for demonstration
-const MOCK_VULNERABILITIES = [
-  {
-    id: 1,
-    repositoryId: 1,
-    type: "SQL Injection",
-    severity: "critical",
-    path: "routes/users.js",
-    lineStart: 42,
-    lineEnd: 45,
-    vulnerableCode: `app.get('/user/:id', (req, res) => {
-  const userId = req.params.id;
-  const query = \`SELECT * FROM users WHERE id = \${userId}\`;
-  db.query(query, (err, result) => { /* ... */ })`,
-    remediation: `app.get('/user/:id', (req, res) => {
-  const userId = req.params.id;
-  const query = \`SELECT * FROM users WHERE id = ?\`;
-  db.query(query, [userId], (err, result) => { /* ... */ })`,
-    description: "This code is vulnerable to SQL injection attacks because it directly uses user input in a SQL query without proper sanitization. An attacker could manipulate the 'id' parameter to execute arbitrary SQL commands.",
-    references: "OWASP Top 10: A1:2017 - Injection\nCWE-89: Improper Neutralization of Special Elements",
-    status: "open"
-  },
-  {
-    id: 2,
-    repositoryId: 1,
-    type: "Cross-Site Scripting (XSS)",
-    severity: "moderate",
-    path: "views/profile.ejs",
-    lineStart: 89,
-    lineEnd: 91,
-    vulnerableCode: `<div class="user-bio">
-  <%- user.bio %>
-</div>`,
-    remediation: `<div class="user-bio">
-  <%= user.bio %>
-</div>`,
-    description: "This code is vulnerable to Cross-Site Scripting (XSS) attacks because it uses the unescaped EJS tag (<%- %>) to render user-provided content. This allows attackers to inject malicious JavaScript that will execute in other users' browsers.",
-    references: "OWASP Top 10: A7:2017 - Cross-Site Scripting\nCWE-79: Improper Neutralization of Input",
-    status: "open"
-  },
-  {
-    id: 3,
-    repositoryId: 1,
-    type: "Insecure Authentication",
-    severity: "critical",
-    path: "auth/login.js",
-    lineStart: 78,
-    lineEnd: 82,
-    vulnerableCode: `function login(username, password) {
-  const user = db.users.find(u => u.username === username);
-  if (user && user.password === password) {
-    return generateToken(user);
-  }
-}`,
-    remediation: `function login(username, password) {
-  const user = db.users.find(u => u.username === username);
-  if (user && await bcrypt.compare(password, user.password)) {
-    return generateToken(user);
-  }
-}`,
-    description: "This code is storing and comparing passwords in plain text, which is a severe security risk. If the database is compromised, all user passwords would be exposed.",
-    references: "OWASP Top 10: A2:2017 - Broken Authentication\nCWE-257: Storing Passwords in a Recoverable Format",
-    status: "in-progress"
-  }
-];
+// Security analysis is now performed by the GitHubAnalyzer and specialized agents
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // prefix all routes with /api
