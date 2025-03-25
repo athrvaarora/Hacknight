@@ -143,63 +143,6 @@ function hasWebRoutesOrControllers(content: string): boolean {
 }
 
 /**
- * Detect CSRF issues in code
- */
-function detectCsrfIssues(lines: string[], filePath: string, content: string): Array<{ lineIndex: number, type: string }> {
-  const csrfIssues: Array<{ lineIndex: number, type: string }> = [];
-  
-  // Check if code has CSRF protection
-  const hasCsrfProtection = hasCsrfProtection(content);
-  
-  if (!hasCsrfProtection) {
-    // Look for state-changing operations
-    const stateChangingPatterns = [
-      // Express.js routes with state-changing methods
-      /\b(app|router)\.(post|put|delete|patch)\s*\(['"]([^'"]+)['"]/i,
-      
-      // HTTP request methods that change state
-      /\b(fetch|ajax|axios|http)\s*\([^)]*method\s*:\s*['"]*(POST|PUT|DELETE|PATCH)/i,
-      /\b(fetch|ajax|axios|http)\s*\([^)]*['"]*(POST|PUT|DELETE|PATCH)/i,
-      
-      // Form submissions
-      /<form\s+[^>]*method\s*=\s*["']*(post|put|delete|patch)/i,
-      /<form\s+[^>]*action\s*=\s*["']*/i,
-      
-      // State changing operations
-      /\b(save|update|create|delete|remove|edit)\s*\(/i,
-      
-      // Authentication endpoints
-      /\b(login|logout|register|signup|changePassword)\s*\(/i,
-      
-      // Database modifications
-      /\b(insert|update|delete)\s+into\b/i,
-      /\.(insert|update|delete)\s*\(/i,
-      
-      // Transaction operations
-      /\b(transaction|commit|rollback)\b/i
-    ];
-    
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      
-      // Skip comments and empty lines
-      if (/^\s*(\/\/|#|\/\*|\*|<!--)/.test(line) || line.trim() === '') {
-        continue;
-      }
-      
-      for (const pattern of stateChangingPatterns) {
-        if (pattern.test(line)) {
-          csrfIssues.push({ lineIndex: i, type: 'State-Changing Operation' });
-          break;
-        }
-      }
-    }
-  }
-  
-  return csrfIssues;
-}
-
-/**
  * Check if code has CSRF protection implemented
  */
 function hasCsrfProtection(content: string): boolean {
@@ -257,6 +200,63 @@ function hasCsrfProtection(content: string): boolean {
   ];
   
   return csrfProtectionPatterns.some(pattern => pattern.test(content));
+}
+
+/**
+ * Detect CSRF issues in code
+ */
+function detectCsrfIssues(lines: string[], filePath: string, content: string): Array<{ lineIndex: number, type: string }> {
+  const csrfIssues: Array<{ lineIndex: number, type: string }> = [];
+  
+  // Check if code has CSRF protection
+  const hasProtection = hasCsrfProtection(content);
+  
+  if (!hasProtection) {
+    // Look for state-changing operations
+    const stateChangingPatterns = [
+      // Express.js routes with state-changing methods
+      /\b(app|router)\.(post|put|delete|patch)\s*\(['"]([^'"]+)['"]/i,
+      
+      // HTTP request methods that change state
+      /\b(fetch|ajax|axios|http)\s*\([^)]*method\s*:\s*['"]*(POST|PUT|DELETE|PATCH)/i,
+      /\b(fetch|ajax|axios|http)\s*\([^)]*['"]*(POST|PUT|DELETE|PATCH)/i,
+      
+      // Form submissions
+      /<form\s+[^>]*method\s*=\s*["']*(post|put|delete|patch)/i,
+      /<form\s+[^>]*action\s*=\s*["']*/i,
+      
+      // State changing operations
+      /\b(save|update|create|delete|remove|edit)\s*\(/i,
+      
+      // Authentication endpoints
+      /\b(login|logout|register|signup|changePassword)\s*\(/i,
+      
+      // Database modifications
+      /\b(insert|update|delete)\s+into\b/i,
+      /\.(insert|update|delete)\s*\(/i,
+      
+      // Transaction operations
+      /\b(transaction|commit|rollback)\b/i
+    ];
+    
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      
+      // Skip comments and empty lines
+      if (/^\s*(\/\/|#|\/\*|\*|<!--)/.test(line) || line.trim() === '') {
+        continue;
+      }
+      
+      for (const pattern of stateChangingPatterns) {
+        if (pattern.test(line)) {
+          csrfIssues.push({ lineIndex: i, type: 'State-Changing Operation' });
+          break;
+        }
+      }
+    }
+  }
+  
+  return csrfIssues;
 }
 
 /**
@@ -437,391 +437,373 @@ Best practices for preventing CSRF in JavaScript/Node.js applications:
 
 \`\`\`python
 # Django CSRF Protection
-# Django has built-in CSRF protection that is enabled by default
-
-# settings.py
+# Django has built-in CSRF protection, make sure it's enabled in settings.py
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',  # This middleware handles CSRF protection
+    'django.middleware.csrf.CsrfViewMiddleware',  # This middleware provides CSRF protection
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
-# In templates, include the CSRF token in forms:
-'''
-<form method="post">
-    {% csrf_token %}
-    <!-- form fields -->
-    <button type="submit">Submit</button>
-</form>
-'''
+# In your templates, include the CSRF token in all forms:
+# {% csrf_token %}
 
-# For AJAX requests in Django
-'''
-<script>
-    // Get the CSRF token from the cookie
-    function getCookie(name) {
-        let cookieValue = null;
-        if (document.cookie && document.cookie !== '') {
-            const cookies = document.cookie.split(';');
-            for (let i = 0; i < cookies.length; i++) {
-                const cookie = cookies[i].trim();
-                if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                    break;
-                }
-            }
-        }
-        return cookieValue;
-    }
-    
-    const csrftoken = getCookie('csrftoken');
-    
-    // Use the token in AJAX requests
-    fetch('/api/update-user/', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrftoken
-        },
-        body: JSON.stringify({ name: 'New Name' })
-    });
-</script>
-'''
+# For AJAX requests, include the CSRF token in the headers:
+const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
-# In rare cases where you need to exempt a view from CSRF protection:
-from django.views.decorators.csrf import csrf_exempt
-
-@csrf_exempt
-def my_view(request):
-    # This view is not protected against CSRF attacks
-    # Only use this when absolutely necessary (e.g., for APIs with their own authentication)
-    pass
-
-
-# Flask CSRF Protection
-# Using Flask-WTF for CSRF protection
-
-from flask import Flask, render_template, request
-from flask_wtf.csrf import CSRFProtect
-from flask_wtf import FlaskForm
-from wtforms import StringField, SubmitField
-
-app = Flask(__name__)
-app.config['SECRET_KEY'] = 'your-secret-key'  # Use a strong secret key in production
-csrf = CSRFProtect(app)
-
-# A simple form with CSRF protection
-class MyForm(FlaskForm):
-    name = StringField('Name')
-    submit = SubmitField('Submit')
-
-@app.route('/form', methods=['GET', 'POST'])
-def form():
-    form = MyForm()
-    if form.validate_on_submit():
-        # Form is valid and CSRF token is valid
-        name = form.name.data
-        # Process the data
-        return f'Hello, {name}!'
-    return render_template('form.html', form=form)
-
-# In Flask templates:
-'''
-<form method="post">
-    {{ form.csrf_token }}
-    {{ form.name.label }} {{ form.name() }}
-    {{ form.submit() }}
-</form>
-'''
-
-# For AJAX requests in Flask
-'''
-<script>
-    // Get the CSRF token from the meta tag
-    const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-    
-    // Use the token in AJAX requests
-    fetch('/api/update-user', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrfToken
-        },
-        body: JSON.stringify({ name: 'New Name' })
-    });
-</script>
-'''
-
-# Include the CSRF token in the template
-@app.route('/')
-def index():
-    return render_template('index.html')
-
-# Add this to your base template
-'''
-<head>
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-</head>
-'''
+fetch('/api/endpoint/', {
+    method: 'POST',
+    headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrftoken
+    },
+    body: JSON.stringify(data)
+})
 \`\`\`
 
-Best practices for preventing CSRF in Python web applications:
-1. Use built-in CSRF protection provided by frameworks (Django, Flask-WTF)
-2. Include CSRF tokens in all forms and AJAX requests that modify state
-3. Set the SameSite cookie attribute to 'Lax' or 'Strict'
-4. Validate the origin/referer header for additional security
-5. Use HTTPS to prevent token theft via MITM attacks
-6. Set proper cookie security attributes (HttpOnly, Secure)
-7. Don't disable CSRF protection unless absolutely necessary
-8. Regenerate CSRF tokens periodically or after authentication`;
+For Flask applications:
+
+\`\`\`python
+from flask import Flask, request, render_template
+from flask_wtf.csrf import CSRFProtect
+
+app = Flask(__name__)
+app.config['SECRET_KEY'] = 'your-secret-key'  # Use a strong secret key
+csrf = CSRFProtect(app)
+
+@app.route('/form', methods=['GET'])
+def show_form():
+    return render_template('form.html')
+
+@app.route('/process', methods=['POST'])
+def process_form():
+    # CSRF protection is automatically applied
+    # If the CSRF token is invalid, it will return a 400 Bad Request
+    
+    # Process the form data
+    return "Form processed successfully"
+
+# In your templates:
+# <form method="post">
+#     {{ form.csrf_token }}
+#     <!-- form fields -->
+#     <button type="submit">Submit</button>
+# </form>
+
+# For AJAX requests:
+# var csrfToken = "{{ csrf_token() }}";
+# 
+# fetch('/api/endpoint', {
+#     method: 'POST',
+#     headers: {
+#         'Content-Type': 'application/json',
+#         'X-CSRFToken': csrfToken
+#     },
+#     body: JSON.stringify(data)
+# })
+\`\`\`
+
+Best practices for preventing CSRF in Python applications:
+1. Enable CSRF middleware in your framework (Django's CsrfViewMiddleware or Flask-WTF's CSRFProtect)
+2. Include the CSRF token in all forms that perform state-changing operations
+3. For AJAX requests, include the CSRF token in the request headers
+4. Set cookies with the SameSite attribute
+5. Use the framework's built-in CSRF protection mechanisms
+6. Validate the Origin/Referer header when processing requests
+7. Consider implementing additional custom header checks`;
   } else if (/\.(php)$/i.test(filePath)) {
     // PHP remediation
     return `Protect against CSRF attacks by implementing proper request validation:
 
 \`\`\`php
 <?php
-// Basic PHP CSRF Protection Example
-
-// Start a session if not already started
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
-// Function to generate a CSRF token
-function generateCsrfToken() {
+// Function to generate CSRF token
+function generateCSRFToken() {
     if (!isset($_SESSION['csrf_token'])) {
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     }
     return $_SESSION['csrf_token'];
 }
 
-// Function to validate a CSRF token
-function validateCsrfToken($token) {
+// Function to verify CSRF token
+function verifyCSRFToken($token) {
     if (!isset($_SESSION['csrf_token']) || $token !== $_SESSION['csrf_token']) {
-        // CSRF validation failed
-        header('HTTP/1.0 403 Forbidden');
-        echo 'CSRF token validation failed';
-        exit;
+        http_response_code(403);
+        die('CSRF token validation failed');
     }
     return true;
 }
 
-// Set SameSite attribute for cookies
-session_set_cookie_params([
-    'lifetime' => 3600,
+// Start session at the beginning of your script
+session_start();
+
+// For form submissions
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Verify CSRF token
+    if (!isset($_POST['csrf_token']) || !verifyCSRFToken($_POST['csrf_token'])) {
+        http_response_code(403);
+        die('CSRF token validation failed');
+    }
+    
+    // Process the form data
+    // ...
+}
+
+// In your HTML form:
+?>
+<form method="post" action="process.php">
+    <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
+    <!-- form fields -->
+    <button type="submit">Submit</button>
+</form>
+
+<?php
+// For AJAX requests:
+// In your JavaScript:
+// const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+//
+// fetch('/api/endpoint.php', {
+//     method: 'POST',
+//     headers: {
+//         'Content-Type': 'application/json',
+//         'X-CSRF-Token': csrfToken
+//     },
+//     body: JSON.stringify(data)
+// })
+
+// In your PHP API endpoint:
+$headers = getallheaders();
+$csrfToken = isset($headers['X-CSRF-Token']) ? $headers['X-CSRF-Token'] : null;
+
+if (!$csrfToken || !verifyCSRFToken($csrfToken)) {
+    http_response_code(403);
+    die('CSRF token validation failed');
+}
+
+// Set cookies with SameSite attribute
+setcookie('session_id', $sessionId, [
+    'expires' => time() + 86400,
     'path' => '/',
     'domain' => $_SERVER['HTTP_HOST'],
     'secure' => true,
     'httponly' => true,
-    'samesite' => 'Lax'
+    'samesite' => 'Lax' // Use 'Strict' for more security
 ]);
+\`\`\`
 
-// For a form page
-if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    // Generate a CSRF token for the form
-    $csrfToken = generateCsrfToken();
-?>
-<!DOCTYPE html>
-<html>
-<head>
-    <title>CSRF Protected Form</title>
-</head>
-<body>
-    <form method="post" action="process.php">
-        <input type="hidden" name="csrf_token" value="<?php echo $csrfToken; ?>">
-        <label for="name">Name:</label>
-        <input type="text" name="name" id="name">
-        <button type="submit">Submit</button>
-    </form>
-    
-    <!-- For AJAX requests -->
-    <script>
-        // Function to make AJAX requests with CSRF protection
-        function makeAjaxRequest(url, method, data) {
-            const xhr = new XMLHttpRequest();
-            xhr.open(method, url, true);
-            xhr.setRequestHeader('Content-Type', 'application/json');
-            xhr.setRequestHeader('X-CSRF-Token', '<?php echo $csrfToken; ?>');
-            xhr.onreadystatechange = function() {
-                if (xhr.readyState === 4) {
-                    if (xhr.status === 200) {
-                        console.log('Success:', xhr.responseText);
-                    } else {
-                        console.error('Error:', xhr.status);
-                    }
-                }
-            };
-            xhr.send(JSON.stringify(data));
-        }
-        
-        // Example usage
-        // makeAjaxRequest('/api/update-user.php', 'POST', { name: 'New Name' });
-    </script>
-</body>
-</html>
-<?php
-}
+For Laravel applications:
 
-// For a form processing page (process.php)
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Validate the CSRF token
-    if (!isset($_POST['csrf_token']) || !validateCsrfToken($_POST['csrf_token'])) {
-        // The validateCsrfToken function will handle the error response
-        exit;
-    }
-    
-    // Process the form data
-    $name = $_POST['name'] ?? '';
-    // Do something with the data
-    echo "Hello, " . htmlspecialchars($name) . "!";
-}
-
-// For an API endpoint
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_SERVER['REQUEST_URI'] === '/api/update-user.php') {
-    // Get the JSON data
-    $jsonData = file_get_contents('php://input');
-    $data = json_decode($jsonData, true);
-    
-    // Check for CSRF token in header
-    $csrfToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
-    if (!validateCsrfToken($csrfToken)) {
-        // The validateCsrfToken function will handle the error response
-        exit;
-    }
-    
-    // Process the API request
-    $name = $data['name'] ?? '';
-    // Do something with the data
-    echo json_encode(['success' => true, 'message' => "Hello, $name!"]);
-}
-
-// Laravel CSRF Protection
-// Laravel has built-in CSRF protection
-
-// In a Blade template:
-/*
+\`\`\`php
+<!-- Laravel automatically includes CSRF protection -->
+<!-- In your forms, include the CSRF token: -->
 <form method="POST" action="/profile">
     @csrf
-    <!-- Form fields -->
+    <!-- form fields -->
     <button type="submit">Submit</button>
 </form>
-*/
 
-// For AJAX requests in Laravel:
-/*
+<!-- For AJAX requests: -->
+<meta name="csrf-token" content="{{ csrf_token() }}">
+
 <script>
+    // Set up AJAX headers
     $.ajaxSetup({
         headers: {
             'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
         }
     });
     
+    // Make AJAX request
     $.ajax({
-        url: '/api/update-user',
-        method: 'POST',
-        data: { name: 'New Name' }
+        url: '/api/endpoint',
+        type: 'POST',
+        data: {
+            // your data
+        },
+        success: function(response) {
+            // handle success
+        },
+        error: function(xhr) {
+            // handle error
+        }
     });
 </script>
-*/
-
-// Include the CSRF token meta tag:
-/*
-<head>
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-</head>
-*/
-
-// If you need to exclude routes from CSRF protection in Laravel:
-/*
-// In App\Http\Middleware\VerifyCsrfToken.php
-protected $except = [
-    'stripe/*',
-    'webhook/*',
-];
-*/
-?>
 \`\`\`
 
 Best practices for preventing CSRF in PHP applications:
-1. Generate and validate CSRF tokens for all state-changing operations
-2. Use built-in CSRF protection provided by frameworks (Laravel, Symfony)
-3. Include CSRF tokens in all forms and AJAX requests
-4. Set the SameSite cookie attribute to 'Lax' or 'Strict'
-5. Validate the origin/referer header for additional security
-6. Set secure cookie attributes (HttpOnly, Secure)
-7. Use HTTPS to prevent token theft
-8. Regenerate CSRF tokens periodically or after authentication
-9. Double-check anti-CSRF measures for critical operations (payments, account modifications)`;
+1. Generate a random CSRF token and store it in the user's session
+2. Include the CSRF token in all forms that perform state-changing operations
+3. Verify the token on all POST, PUT, DELETE requests
+4. Use the SameSite cookie attribute set to 'Lax' or 'Strict'
+5. Set cookies with secure and httpOnly flags
+6. Use framework-provided CSRF protection when available (Laravel's @csrf, Symfony's CSRF token)
+7. Implement additional custom header checks where possible`;
+  } else if (/\.(java|jsp)$/i.test(filePath)) {
+    // Java/Spring remediation
+    return `Protect against CSRF attacks by implementing proper request validation:
+
+\`\`\`java
+// Spring Security CSRF Protection
+
+// In your Spring Security configuration:
+@Configuration
+@EnableWebSecurity
+public class WebSecurityConfig extends WebSecurityConfigurerAdapter {
+
+    @Override
+    protected void configure(HttpSecurity http) throws Exception {
+        http
+            .csrf() // CSRF protection is enabled by default
+            // .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()) // Optional: Use cookie-based CSRF
+            .and()
+            .authorizeRequests()
+                .antMatchers("/", "/home").permitAll()
+                .anyRequest().authenticated()
+                .and()
+            .formLogin()
+                .loginPage("/login")
+                .permitAll()
+                .and()
+            .logout()
+                .permitAll();
+    }
+}
+
+// In your Thymeleaf templates:
+<form th:action="@{/process}" method="post">
+    <!-- CSRF token is automatically included by Thymeleaf -->
+    <input type="text" name="username" />
+    <button type="submit">Submit</button>
+</form>
+
+// For AJAX requests:
+// Get the CSRF token
+var token = $("meta[name='_csrf']").attr("content");
+var header = $("meta[name='_csrf_header']").attr("content");
+
+// Set up AJAX headers
+$(document).ajaxSend(function(e, xhr, options) {
+    xhr.setRequestHeader(header, token);
+});
+
+// Make AJAX request
+$.ajax({
+    url: "/api/endpoint",
+    type: "POST",
+    data: JSON.stringify(data),
+    contentType: "application/json",
+    success: function(response) {
+        // handle success
+    },
+    error: function(xhr) {
+        // handle error
+    }
+});
+\`\`\`
+
+For JSP applications without Spring:
+
+\`\`\`java
+// In your servlet:
+public class CSRFProtectionFilter implements Filter {
+    
+    @Override
+    public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
+            throws IOException, ServletException {
+        
+        HttpServletRequest httpRequest = (HttpServletRequest) request;
+        HttpServletResponse httpResponse = (HttpServletResponse) response;
+        HttpSession session = httpRequest.getSession(false);
+        
+        // Skip for GET, HEAD, OPTIONS
+        if (httpRequest.getMethod().matches("^(GET|HEAD|OPTIONS)$")) {
+            chain.doFilter(request, response);
+            return;
+        }
+        
+        // Check for CSRF token
+        String requestToken = httpRequest.getHeader("X-CSRF-TOKEN");
+        if (requestToken == null) {
+            requestToken = httpRequest.getParameter("_csrf");
+        }
+        
+        String sessionToken = (session != null) ? (String) session.getAttribute("csrfToken") : null;
+        
+        if (sessionToken == null || requestToken == null || !sessionToken.equals(requestToken)) {
+            httpResponse.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            httpResponse.getWriter().write("CSRF validation failed");
+            return;
+        }
+        
+        chain.doFilter(request, response);
+    }
+    
+    @Override
+    public void init(FilterConfig filterConfig) throws ServletException {
+        // Initialization code if needed
+    }
+    
+    @Override
+    public void destroy() {
+        // Cleanup code if needed
+    }
+}
+
+// Register the filter in web.xml
+<filter>
+    <filter-name>csrfProtectionFilter</filter-name>
+    <filter-class>com.example.CSRFProtectionFilter</filter-class>
+</filter>
+<filter-mapping>
+    <filter-name>csrfProtectionFilter</filter-name>
+    <url-pattern>/*</url-pattern>
+</filter-mapping>
+
+// In a JSP that generates a form:
+<%
+    // Generate CSRF token and store in session
+    String csrfToken = java.util.UUID.randomUUID().toString();
+    session.setAttribute("csrfToken", csrfToken);
+%>
+<form method="post" action="process.jsp">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <!-- form fields -->
+    <button type="submit">Submit</button>
+</form>
+\`\`\`
+
+Best practices for preventing CSRF in Java applications:
+1. Use Spring Security's built-in CSRF protection when possible
+2. Include the CSRF token in all forms that perform state-changing operations
+3. For AJAX requests, include the CSRF token in the request headers
+4. Configure cookies with the SameSite attribute
+5. Implement custom filters for CSRF protection if not using a framework
+6. Use a synchronized token pattern
+7. Verify the Origin/Referer header for additional security`;
   } else {
     // Generic remediation
-    return `Protect against Cross-Site Request Forgery (CSRF) attacks using these best practices:
+    return `Protect against CSRF attacks by implementing proper request validation:
 
-1. Implement Strong CSRF Tokens:
-   - Generate cryptographically strong random tokens
-   - Include tokens in all forms and AJAX requests that change state
-   - Validate tokens server-side on all state-changing operations
-   - Regenerate tokens periodically or after authentication
+1. Generate a random CSRF token for each user session
+2. Include the token in all forms that perform state-changing operations
+3. Verify the token on the server for all POST, PUT, DELETE requests
+4. For AJAX requests, include the CSRF token in a custom HTTP header
+5. Use the SameSite cookie attribute set to 'Lax' or 'Strict'
+6. Set cookies with secure and httpOnly flags
+7. Implement Origin/Referer header validation
+8. Use your framework's built-in CSRF protection when available
 
-2. Cookie Security:
-   - Set SameSite=Lax or SameSite=Strict attribute on session cookies
-   - Use HttpOnly flag to prevent JavaScript access to sensitive cookies
-   - Set Secure flag to ensure cookies are only sent over HTTPS
+Example implementation pattern:
 
-3. Custom Headers For AJAX:
-   - Use the X-Requested-With: XMLHttpRequest header for AJAX requests
-   - Implement custom headers for request verification (browsers prevent custom headers in cross-origin requests)
-   - Apply the double submit cookie pattern when appropriate
-
-4. Origin Validation:
-   - Check the Origin or Referer header against a whitelist
-   - Reject requests with missing or unexpected headers
-   - Implement proper CORS (Cross-Origin Resource Sharing) policies
-
-5. Framework-Based Protection:
-   - Use built-in CSRF protection mechanisms in web frameworks:
-     * Django: CSRF middleware
-     * Express.js: csurf middleware
-     * Spring: CSRF protection filter
-     * Laravel: @csrf directive
-     * Ruby on Rails: protect_from_forgery
-     * ASP.NET: AntiForgeryToken
-
-Example secure pattern (pseudocode):
-\`\`\`
-// Server-side implementation
-function csrfProtection(request, response, next) {
-    // Skip for non-state-changing methods
-    if (request.method in ['GET', 'HEAD', 'OPTIONS']) {
-        return next()
-    }
-    
-    // Token verification from request body or header
-    const tokenFromRequest = request.body.csrf_token || request.headers['x-csrf-token']
-    const tokenFromSession = request.session.csrf_token
-    
-    if (!tokenFromRequest || !tokenFromSession || tokenFromRequest !== tokenFromSession) {
-        return response.sendError(403, 'CSRF validation failed')
-    }
-    
-    next()
-}
-
-// Generate token
-function generateCsrfToken() {
-    return secureRandomBytesHex(32)
-}
-
-// Set token in user session
-function setTokenInSession(request) {
-    request.session.csrf_token = generateCsrfToken()
-    return request.session.csrf_token
-}
-\`\`\`
-
-Always refer to language-specific and framework-specific documentation for secure CSRF prevention patterns, as implementation details vary.`;
+1. When a user logs in or starts a session, generate a random token
+2. Store this token in the user's session on the server side
+3. Include this token as a hidden field in all forms
+4. For AJAX requests, include the token in a custom HTTP header
+5. On the server, validate that the token from the request matches the one in the session
+6. Reject the request if the tokens don't match or if the token is missing
+7. Consider implementing additional protections like checking the Origin/Referer header`;
   }
 }
