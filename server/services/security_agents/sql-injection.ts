@@ -1,5 +1,6 @@
 import { InsertVulnerability } from "@shared/schema";
 import { AnalysisAgent } from '../github';
+import { aiAnalyzer } from '../ai-analyzer';
 
 /**
  * SqlInjectionAgent
@@ -8,7 +9,7 @@ import { AnalysisAgent } from '../github';
 export const SqlInjectionAgent: AnalysisAgent = {
   name: "SqlInjectionAgent",
   description: "AI-powered SQL injection vulnerability detection with context-aware analysis",
-  analyzeFile: async (filePath: string, content: string) => {
+  async analyzeFile(filePath: string, content: string): Promise<InsertVulnerability[]> {
     const vulnerabilities: InsertVulnerability[] = [];
     
     // Skip files that don't contain SQL-related code
@@ -29,7 +30,7 @@ export const SqlInjectionAgent: AnalysisAgent = {
     const userInputSources = identifyUserInputSources(codeStructure);
     
     // Check for SQL injection by analyzing data flow from user inputs to database queries
-    const sqlInjectionVulnerabilities = detectSqlInjectionVulnerabilities(
+    const sqlInjectionVulnerabilities = await detectSqlInjectionVulnerabilities(
       codeStructure,
       dataFlowResults,
       dbFunctions,
@@ -41,7 +42,7 @@ export const SqlInjectionAgent: AnalysisAgent = {
     vulnerabilities.push(...sqlInjectionVulnerabilities);
     
     // Fallback to pattern-based detection for additional coverage
-    const patternBasedVulnerabilities = detectPatternBasedVulnerabilities(content, filePath);
+    const patternBasedVulnerabilities = await detectPatternBasedVulnerabilities(content, filePath);
     if (patternBasedVulnerabilities.length > 0) {
       // Deduplicate by comparing locations
       const uniqueVulnerabilities = patternBasedVulnerabilities.filter(vulnToAdd => {
@@ -418,13 +419,13 @@ function getInputTypeFromPattern(pattern: RegExp): string {
 /**
  * Detect SQL injection vulnerabilities through advanced analysis
  */
-function detectSqlInjectionVulnerabilities(
+async function detectSqlInjectionVulnerabilities(
   codeStructure: any,
   dataFlowResults: any,
   dbFunctions: any[],
   userInputSources: any[],
   filePath: string
-): InsertVulnerability[] {
+): Promise<InsertVulnerability[]> {
   const vulnerabilities: InsertVulnerability[] = [];
   
   // Check data flow paths from user input to database operations
