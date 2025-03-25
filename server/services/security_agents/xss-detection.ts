@@ -862,13 +862,13 @@ const clean = DOMPurify.sanitize(dirtyHtml);
 5. Context-Specific Escaping
 \`\`\`
 // For HTML elements:
-element.textContent = inputValue; // Safe - auto-escapes
+element.textContent = userInput; // Safe - auto-escapes
 
 // For attributes:
-element.setAttribute('data-info', inputValue); // Safe for most attributes
+element.setAttribute('data-info', userInput); // Safe for most attributes
 
 // For JavaScript events, avoid directly embedding user input:
-// DON'T: <button onclick="alert('${inputValue}')">Click me</button>
+// DON'T: <button onclick="alert('${userInput}')">Click me</button>
 // DO: Attach event listeners programmatically instead
 \`\`\`
 
