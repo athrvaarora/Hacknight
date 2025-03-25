@@ -446,14 +446,32 @@ async function detectSqlInjectionVulnerabilities(
         dbOperation?.type === 'write' ? 'critical' : 
         dbOperation?.type === 'read' ? 'high' : 'moderate';
       
-      // Get appropriate remediation
+      // Use AI to analyze and provide targeted remediation
       let remediation = '';
-      if (isNodeJsFile(filePath)) {
-        remediation = getNodeJsRemediation();
-      } else if (isPythonFile(filePath)) {
-        remediation = getPythonRemediation();
-      } else {
-        remediation = getGenericRemediation();
+      try {
+        const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+          vulnerableCode,
+          filePath,
+          'sql-injection',
+          `SQL injection vulnerability with user input flowing into database operation. Source: ${path.source.variable}`
+        );
+        
+        if (aiAnalysis.isVulnerable) {
+          remediation = aiAnalysis.remediation || '';
+        }
+      } catch (error) {
+        console.error("AI analysis failed for SQL injection detection:", error);
+      }
+      
+      // Fall back to default remediation if AI analysis fails
+      if (!remediation) {
+        if (isNodeJsFile(filePath)) {
+          remediation = getNodeJsRemediation();
+        } else if (isPythonFile(filePath)) {
+          remediation = getPythonRemediation();
+        } else {
+          remediation = getGenericRemediation();
+        }
       }
       
       vulnerabilities.push({
@@ -480,14 +498,32 @@ async function detectSqlInjectionVulnerabilities(
       const lines = codeStructure.filePath ? codeStructure.body?.split('\n') : [];
       const vulnerableCode = lines.slice(contextStart, contextEnd + 1).join('\n');
       
-      // Get appropriate remediation
+      // Use AI to analyze and provide targeted remediation
       let remediation = '';
-      if (isNodeJsFile(filePath)) {
-        remediation = getNodeJsRemediation();
-      } else if (isPythonFile(filePath)) {
-        remediation = getPythonRemediation();
-      } else {
-        remediation = getGenericRemediation();
+      try {
+        const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+          vulnerableCode,
+          filePath,
+          'sql-injection',
+          `SQL injection vulnerability in function '${func.name}' that accepts user input through parameters ${func.parameters.join(', ')}`
+        );
+        
+        if (aiAnalysis.isVulnerable) {
+          remediation = aiAnalysis.remediation || '';
+        }
+      } catch (error) {
+        console.error("AI analysis failed for SQL injection detection:", error);
+      }
+      
+      // Fall back to default remediation if AI analysis fails
+      if (!remediation) {
+        if (isNodeJsFile(filePath)) {
+          remediation = getNodeJsRemediation();
+        } else if (isPythonFile(filePath)) {
+          remediation = getPythonRemediation();
+        } else {
+          remediation = getGenericRemediation();
+        }
       }
       
       vulnerabilities.push({
@@ -512,7 +548,7 @@ async function detectSqlInjectionVulnerabilities(
 /**
  * Fallback to pattern-based detection for additional coverage
  */
-function detectPatternBasedVulnerabilities(content: string, filePath: string): InsertVulnerability[] {
+async function detectPatternBasedVulnerabilities(content: string, filePath: string): Promise<InsertVulnerability[]> {
   const vulnerabilities: InsertVulnerability[] = [];
   const lines = content.split('\n');
   
@@ -581,13 +617,32 @@ function detectPatternBasedVulnerabilities(content: string, filePath: string): I
           const endLine = Math.min(lines.length - 1, i + 3);
           const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
           
+          // Use AI to analyze and provide targeted remediation
           let remediation = '';
-          if (isNodeJsFile(filePath)) {
-            remediation = getNodeJsRemediation();
-          } else if (isPythonFile(filePath)) {
-            remediation = getPythonRemediation();
-          } else {
-            remediation = getGenericRemediation();
+          try {
+            const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+              vulnerableCode,
+              filePath,
+              'sql-injection',
+              `SQL injection vulnerability detected: ${pattern.description}`
+            );
+            
+            if (aiAnalysis.isVulnerable) {
+              remediation = aiAnalysis.remediation || '';
+            }
+          } catch (error) {
+            console.error("AI analysis failed for SQL injection detection:", error);
+          }
+          
+          // Fall back to default remediation if AI analysis fails
+          if (!remediation) {
+            if (isNodeJsFile(filePath)) {
+              remediation = getNodeJsRemediation();
+            } else if (isPythonFile(filePath)) {
+              remediation = getPythonRemediation();
+            } else {
+              remediation = getGenericRemediation();
+            }
           }
           
           vulnerabilities.push({
