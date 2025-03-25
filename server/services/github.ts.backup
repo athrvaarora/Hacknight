@@ -2,6 +2,7 @@ import axios from "axios";
 import { Repository, InsertVulnerability } from "@shared/schema";
 import { storage } from "../storage";
 import { sandboxService } from "./sandbox";
+import { securityAgents } from "./security_agents";
 
 // Create GitHub API client with appropriate headers
 const githubClient = axios.create({
@@ -13,14 +14,13 @@ const githubClient = axios.create({
 });
 
 // Multi-agent system for repository analysis
-interface AnalysisAgent {
+export interface AnalysisAgent {
   name: string;
   description: string;
   analyzeFile: (filePath: string, content: string) => Promise<InsertVulnerability[]>;
 }
 
-// Security analysis agents with specialized detection capabilities
-const securityAgents: AnalysisAgent[] = [
+// The security agents are now imported from the security_agents directory
   {
     name: "SQLInjectionAgent",
     description: "Detects SQL injection vulnerabilities in code",
@@ -1723,9 +1723,12 @@ export class GitHubAnalyzer {
     }
   }
 }
-export const githubAnalyzer = new GitHubAnalyzer();
-    description: "Detects Host Header Injection vulnerabilities",
-    analyzeFile: async (filePath: string, content: string) => {
+
+// Add the Host Header Injection Agent to the security agents array
+securityAgents.push({
+  name: "HostHeaderInjectionAgent",
+  description: "Detects Host Header Injection vulnerabilities",
+  analyzeFile: async (filePath: string, content: string) => {
       const vulnerabilities: InsertVulnerability[] = [];
       const lines = content.split('\n');
       const patterns = [
@@ -2445,6 +2448,131 @@ Additional protections:
                 remediation,
                 description: "API endpoints without rate limiting protections detected. The application exposes API endpoints without implementing rate limiting, potentially allowing attackers to make excessive requests that could lead to denial of service, credential stuffing, or brute force attacks.",
                 references: "OWASP API Security Top 10: API4:2019 - Lack of Resources & Rate Limiting\nCWE-770: Allocation of Resources Without Limits or Throttling\nMITRE ATT&CK: T1499 - Endpoint Denial of Service",
+                status: "open"
+              });
+              
+              break;
+            }
+          }
+        }
+      }
+      
+      return vulnerabilities;
+    }
+  },
+  {
+    name: "HostHeaderInjectionAgent",
+    description: "Detects Host Header Injection vulnerabilities",
+    analyzeFile: async (filePath: string, content: string) => {
+      const vulnerabilities: InsertVulnerability[] = [];
+      const lines = content.split('\n');
+      const patterns = [
+        /req\.headers\.host/i,
+        /req\.headers\['host'\]/i,
+        /req\.header\(['"]host['"]\)/i,
+        /req\.get\(['"]host['"]\)/i,
+        /headers\.get\(['"]host['"]\)/i
+      ];
+      
+      for (let i = 0; i < lines.length; i++) {
+        for (const pattern of patterns) {
+          if (pattern.test(lines[i])) {
+            // Check if host header is used unsafely
+            if (content.includes('redirect') || 
+                content.includes('Location:') || 
+                content.includes('url') || 
+                content.includes('reset password')) {
+              
+              const startLine = Math.max(0, i - 2);
+              const endLine = Math.min(lines.length - 1, i + 2);
+              const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+              
+              const remediation = `Implement protection against Host Header Injection`;
+              
+              vulnerabilities.push({
+                repositoryId: 0, // Placeholder, will be set later
+                type: "Host Header Injection",
+                severity: "high",
+                path: filePath,
+                lineStart: startLine + 1,
+                lineEnd: endLine + 1,
+                vulnerableCode,
+                remediation,
+                description: "Host Header Injection vulnerability detected.",
+                references: "OWASP: Host Header Injection",
+                status: "open"
+              });
+              
+              break;
+            }
+          }
+        }
+      }
+      
+      return vulnerabilities;
+    }
+  },
+  {
+    name: "HostHeaderInjectionAgent",
+    description: "Detects Host Header Injection vulnerabilities",
+    analyzeFile: async (filePath: string, content: string) => {
+      const vulnerabilities: InsertVulnerability[] = [];
+      const lines = content.split('\n');
+      const patterns = [
+        /req\.headers\.host/i,
+        /req\.headers\['host'\]/i,
+        /req\.header\(['"]host['"]\)/i,
+        /req\.get\(['"]host['"]\)/i,
+        /headers\.get\(['"]host['"]\)/i
+      ];
+      
+      for (let i = 0; i < lines.length; i++) {
+        for (const pattern of patterns) {
+          if (pattern.test(lines[i])) {
+            // Check if host header is used unsafely
+            if (content.includes('redirect') || 
+                content.includes('Location:') || 
+                content.includes('url') || 
+                content.includes('reset password')) {
+              
+              const startLine = Math.max(0, i - 2);
+              const endLine = Math.min(lines.length - 1, i + 2);
+              const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+              
+              const remediation = `Implement protection against Host Header Injection:
+\`\`\`javascript
+// Instead of using req.headers.host directly:
+app.get('/reset-password', (req, res) => {
+  // DON'T DO THIS:
+  const resetUrl = \`https://\${req.headers.host}/reset/\${token}\`;
+  
+  // INSTEAD, use a hardcoded domain or application configuration:
+  const appDomain = process.env.APP_DOMAIN || 'example.com';
+  const resetUrl = \`https://\${appDomain}/reset/\${token}\`;
+  
+  // Or validate the host header against a whitelist
+  const validDomains = ['example.com', 'www.example.com', 'api.example.com'];
+  const host = req.headers.host;
+  
+  if (!validDomains.includes(host)) {
+    return res.status(400).send('Invalid request');
+  }
+  
+  const resetUrl = \`https://\${host}/reset/\${token}\`;
+});
+\`\`\``;
+              
+              vulnerabilities.push({
+                repositoryId: 0, // Placeholder, will be set later
+                type: "Host Header Injection",
+                severity: "critical",
+                path: filePath,
+                lineStart: startLine + 1,
+                lineEnd: endLine + 1,
+                vulnerableCode,
+                remediation,
+                description: "Host Header Injection vulnerability detected. The application uses the Host header from user requests in a security-sensitive context without proper validation.",
+                references: "OWASP: Host Header Injection\nCWE-644: Improper Neutralization of HTTP Headers for Scripting Syntax",
                 status: "open"
               });
               
