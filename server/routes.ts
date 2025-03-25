@@ -172,6 +172,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Create sandbox deployment for a repository
+  app.post("/api/repositories/:id/sandbox", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      
+      // Check if repository exists
+      const repository = await storage.getRepository(id);
+      if (!repository) {
+        return res.status(404).json({ message: "Repository not found" });
+      }
+      
+      // Check if sandbox already exists
+      const existingSandbox = await storage.getSandboxByRepository(id);
+      if (existingSandbox) {
+        return res.json(existingSandbox);
+      }
+      
+      // Deploy to sandbox
+      await sandboxService.deployRepository(repository);
+      
+      // Fetch the newly created sandbox
+      const sandbox = await storage.getSandboxByRepository(id);
+      if (!sandbox) {
+        return res.status(500).json({ message: "Failed to create sandbox deployment" });
+      }
+      
+      return res.json(sandbox);
+    } catch (error) {
+      console.error("Error creating sandbox deployment:", error);
+      return res.status(500).json({ message: "Failed to create sandbox deployment" });
+    }
+  });
+  
   // Simulate attack on a vulnerability in sandbox
   app.post("/api/sandbox/:sandboxId/attack/:vulnerabilityId", async (req, res) => {
     try {
