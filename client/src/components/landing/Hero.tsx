@@ -42,25 +42,7 @@ const Hero: React.FC = () => {
                 <a href="#how-it-works">See How It Works</a>
               </Button>
             </motion.div>
-            <motion.div 
-              variants={fadeIn('up', 'tween', 0.6, 1)}
-              className="flex items-center space-x-4 pt-2"
-            >
-              <div className="flex -space-x-2">
-                <div className="w-8 h-8 rounded-full bg-background-light flex items-center justify-center">
-                  <Check className="h-4 w-4 text-primary" />
-                </div>
-                <div className="w-8 h-8 rounded-full bg-background-light flex items-center justify-center">
-                  <Zap className="h-4 w-4 text-primary" />
-                </div>
-                <div className="w-8 h-8 rounded-full bg-background-light flex items-center justify-center">
-                  <ShieldCheck className="h-4 w-4 text-primary" />
-                </div>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                Used by <span className="font-medium text-foreground">5,000+</span> security teams worldwide
-              </p>
-            </motion.div>
+
           </motion.div>
           
           <motion.div 
