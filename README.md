@@ -80,6 +80,8 @@ SecureScout follows a modern web application architecture with a clear separatio
 
 SecureScout employs a multi-agent system to identify various security vulnerabilities:
 
+![Security Agents Diagram](./docs/images/security-agents.svg)
+
 1. **SQL Injection Agent**: Detects SQL injection vulnerabilities
 2. **XSS Detection Agent**: Identifies cross-site scripting vulnerabilities
 3. **CSRF Detection Agent**: Analyzes cross-site request forgery vulnerabilities
@@ -156,6 +158,8 @@ SecureScout employs a multi-agent system to identify various security vulnerabil
 
 The dashboard provides comprehensive information about the security posture of the analyzed repository:
 
+![Dashboard Example](./docs/images/vulnerability-dashboard.svg)
+
 - **Overview**: Summary of vulnerabilities by severity and type
 - **Vulnerabilities**: Detailed list of all discovered vulnerabilities
 - **Sandbox**: Access to the deployed application in a sandbox environment
@@ -197,6 +201,8 @@ SecureScout provides a RESTful API for integrating with other systems:
 ## Workflow
 
 SecureScout follows a four-step workflow for comprehensive security analysis:
+
+![Security Workflow](./docs/images/security-workflow.svg)
 
 1. **Repository Analysis**:
    - Clone GitHub repository
@@ -246,6 +252,8 @@ The SQL Injection Agent scans for potentially vulnerable database queries in the
 - String concatenation in query construction
 - Missing prepared statements
 - Insufficient parameter validation
+
+![SQL Injection Example](./docs/images/code-vulnerability-example.svg)
 
 Implementation:
 ```typescript
