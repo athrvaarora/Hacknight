@@ -5,11 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Check, ShieldCheck, Zap } from "lucide-react";
 import { fadeIn, staggerContainer, textVariant, zoomIn, slideIn } from "@/lib/animation-variants";
 import { GlassCard } from "@/components/ui/glass-card";
+import SecurityAnalysisFlow from "@/components/infographics/SecurityAnalysisFlow";
 
 const Hero: React.FC = () => {
   return (
-    <section className="hero-gradient min-h-screen pt-20 flex items-center">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+    <section className="hero-gradient py-16 flex items-center">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <motion.div 
           variants={staggerContainer(0.1, 0.1)}
           initial="hidden"
@@ -72,11 +73,7 @@ const Hero: React.FC = () => {
               initial="hidden"
             >
               <GlassCard className="p-1">
-                <img 
-                  src="https://cdn.pixabay.com/photo/2016/11/19/14/00/code-1839406_1280.jpg" 
-                  alt="Code Analysis Visualization" 
-                  className="rounded-lg w-full h-auto"
-                />
+                <SecurityAnalysisFlow />
               </GlassCard>
               
               <motion.div 
@@ -109,23 +106,6 @@ const Hero: React.FC = () => {
                 </div>
               </motion.div>
             </motion.div>
-          </motion.div>
-        </motion.div>
-        
-        <motion.div 
-          variants={fadeIn('up', 'tween', 0.8, 1)}
-          initial="hidden"
-          whileInView="show"
-          className="absolute bottom-8 left-1/2 transform -translate-x-1/2 flex flex-col items-center"
-        >
-          <p className="text-sm text-muted-foreground mb-2">Scroll to explore</p>
-          <motion.div
-            animate={{ y: [0, 10, 0] }}
-            transition={{ repeat: Infinity, duration: 1.5 }}
-          >
-            <svg className="h-6 w-6 text-primary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-            </svg>
           </motion.div>
         </motion.div>
       </div>
