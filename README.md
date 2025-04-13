@@ -1,8 +1,16 @@
 # SecureScout: AI-Powered Security Analysis Platform
 
-![SecureScout Logo](./public/favicon.svg)
+<div align="center">
+  <img src="./public/favicon.svg" alt="SecureScout Logo" width="120" height="120" />
+  
+  <h3>AI-Powered Security Analysis for Software Repositories</h3>
+</div>
 
 SecureScout is a comprehensive security analysis platform that provides AI-powered vulnerability detection and intelligent remediation for software repositories. The platform combines advanced security agents with machine learning to identify vulnerabilities, simulate attacks in a controlled environment, and provide detailed remediation recommendations.
+
+## System Overview
+
+![Architecture Diagram](./docs/images/architecture-diagram.svg)
 
 ## Table of Contents
 

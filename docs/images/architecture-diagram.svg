@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg width="800" height="600" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background Grid -->
+  <defs>
+    <pattern id="smallGrid" width="10" height="10" patternUnits="userSpaceOnUse">
+      <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#f0f0f0" stroke-width="0.5"/>
+    </pattern>
+    <pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse">
+      <rect width="100" height="100" fill="url(#smallGrid)"/>
+      <path d="M 100 0 L 0 0 0 100" fill="none" stroke="#e0e0e0" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="600" fill="#fafafa"/>
+  <rect width="800" height="600" fill="url(#grid)"/>
+
+  <!-- Title -->
+  <text x="400" y="50" font-family="Arial" font-size="24" font-weight="bold" text-anchor="middle" fill="#333">SecureScout Architecture</text>
+
+  <!-- Client Section -->
+  <rect x="50" y="100" width="300" height="200" rx="10" fill="#dae8fc" stroke="#6c8ebf" stroke-width="2"/>
+  <text x="200" y="125" font-family="Arial" font-size="18" font-weight="bold" text-anchor="middle" fill="#333">Frontend</text>
+  
+  <!-- Client Components -->
+  <rect x="80" y="150" width="100" height="40" rx="5" fill="#ffffff" stroke="#6c8ebf" stroke-width="1"/>
+  <text x="130" y="175" font-family="Arial" font-size="12" text-anchor="middle" fill="#333">React Components</text>
+  
+  <rect x="80" y="200" width="100" height="40" rx="5" fill="#ffffff" stroke="#6c8ebf" stroke-width="1"/>
+  <text x="130" y="225" font-family="Arial" font-size="12" text-anchor="middle" fill="#333">TanStack Query</text>
+  
+  <rect x="220" y="150" width="100" height="40" rx="5" fill="#ffffff" stroke="#6c8ebf" stroke-width="1"/>
+  <text x="270" y="175" font-family="Arial" font-size="12" text-anchor="middle" fill="#333">Tailwind CSS</text>
+  
+  <rect x="220" y="200" width="100" height="40" rx="5" fill="#ffffff" stroke="#6c8ebf" stroke-width="1"/>
+  <text x="270" y="225" font-family="Arial" font-size="12" text-anchor="middle" fill="#333">Framer Motion</text>
+  
+  <rect x="150" y="250" width="100" height="40" rx="5" fill="#ffffff" stroke="#6c8ebf" stroke-width="1"/>
+  <text x="200" y="275" font-family="Arial" font-size="12" text-anchor="middle" fill="#333">Wouter Router</text>
+
+  <!-- Server Section -->
+  <rect x="450" y="100" width="300" height="200" rx="10" fill="#d5e8d4" stroke="#82b366" stroke-width="2"/>
+  <text x="600" y="125" font-family="Arial" font-size="18" font-weight="bold" text-anchor="middle" fill="#333">Backend</text>
+  
+  <!-- Server Components -->
+  <rect x="480" y="150" width="100" height="40" rx="5" fill="#ffffff" stroke="#82b366" stroke-width="1"/>
+  <text x="530" y="175" font-family="Arial" font-size="12" text-anchor="middle" fill="#333">Express.js API</text>
+  
+  <rect x="480" y="200" width="100" height="40" rx="5" fill="#ffffff" stroke="#82b366" stroke-width="1"/>
+  <text x="530" y="225" font-family="Arial" font-size="12" text-anchor="middle" fill="#333">Drizzle ORM</text>
+  
+  <rect x="620" y="150" width="100" height="40" rx="5" fill="#ffffff" stroke="#82b366" stroke-width="1"/>
+  <text x="670" y="175" font-family="Arial" font-size="12" text-anchor="middle" fill="#333">Security Agents</text>
+  
+  <rect x="620" y="200" width="100" height="40" rx="5" fill="#ffffff" stroke="#82b366" stroke-width="1"/>
+  <text x="670" y="225" font-family="Arial" font-size="12" text-anchor="middle" fill="#333">OpenAI Integration</text>
+  
+  <rect x="550" y="250" width="100" height="40" rx="5" fill="#ffffff" stroke="#82b366" stroke-width="1"/>
+  <text x="600" y="275" font-family="Arial" font-size="12" text-anchor="middle" fill="#333">Zod Validation</text>
+
+  <!-- Security Agents Section -->
+  <rect x="50" y="350" width="700" height="200" rx="10" fill="#fff2cc" stroke="#d6b656" stroke-width="2"/>
+  <text x="400" y="375" font-family="Arial" font-size="18" font-weight="bold" text-anchor="middle" fill="#333">Security Agents</text>
+  
+  <!-- Security Agent Components -->
+  <rect x="80" y="400" width="120" height="40" rx="5" fill="#ffffff" stroke="#d6b656" stroke-width="1"/>
+  <text x="140" y="425" font-family="Arial" font-size="12" text-anchor="middle" fill="#333">SQL Injection</text>
+  
+  <rect x="220" y="400" width="120" height="40" rx="5" fill="#ffffff" stroke="#d6b656" stroke-width="1"/>
+  <text x="280" y="425" font-family="Arial" font-size="12" text-anchor="middle" fill="#333">XSS Detection</text>
+  
+  <rect x="360" y="400" width="120" height="40" rx="5" fill="#ffffff" stroke="#d6b656" stroke-width="1"/>
+  <text x="420" y="425" font-family="Arial" font-size="12" text-anchor="middle" fill="#333">CSRF Detection</text>
+  
+  <rect x="500" y="400" width="120" height="40" rx="5" fill="#ffffff" stroke="#d6b656" stroke-width="1"/>
+  <text x="560" y="425" font-family="Arial" font-size="12" text-anchor="middle" fill="#333">Command Injection</text>
+  
+  <rect x="80" y="460" width="120" height="40" rx="5" fill="#ffffff" stroke="#d6b656" stroke-width="1"/>
+  <text x="140" y="485" font-family="Arial" font-size="12" text-anchor="middle" fill="#333">XXE Detection</text>
+  
+  <rect x="220" y="460" width="120" height="40" rx="5" fill="#ffffff" stroke="#d6b656" stroke-width="1"/>
+  <text x="280" y="485" font-family="Arial" font-size="12" text-anchor="middle" fill="#333">DoS Protection</text>
+  
+  <rect x="360" y="460" width="120" height="40" rx="5" fill="#ffffff" stroke="#d6b656" stroke-width="1"/>
+  <text x="420" y="485" font-family="Arial" font-size="12" text-anchor="middle" fill="#333">JWT Security</text>
+  
+  <rect x="500" y="460" width="120" height="40" rx="5" fill="#ffffff" stroke="#d6b656" stroke-width="1"/>
+  <text x="560" y="485" font-family="Arial" font-size="12" text-anchor="middle" fill="#333">NoSQL Injection</text>
+  
+  <text x="650" y="525" font-family="Arial" font-size="16" text-anchor="end" fill="#666">+ 13 more agents</text>
+
+  <!-- Database Section -->
+  <rect x="325" y="100" width="100" height="50" rx="5" fill="#f8cecc" stroke="#b85450" stroke-width="2"/>
+  <text x="375" y="130" font-family="Arial" font-size="14" font-weight="bold" text-anchor="middle" fill="#333">PostgreSQL</text>
+  
+  <!-- Connections -->
+  <line x1="200" y1="300" x2="325" y2="125" stroke="#666666" stroke-width="2" stroke-dasharray="5,5"/>
+  <polygon points="320,120 332,120 326,130" fill="#666666"/>
+  
+  <line x1="600" y1="300" x2="425" y2="125" stroke="#666666" stroke-width="2" stroke-dasharray="5,5"/>
+  <polygon points="430,120 418,120 424,130" fill="#666666"/>
+  
+  <line x1="200" y1="300" x2="200" y2="350" stroke="#666666" stroke-width="2"/>
+  <polygon points="195,345 205,345 200,355" fill="#666666"/>
+  
+  <line x1="600" y1="300" x2="600" y2="350" stroke="#666666" stroke-width="2"/>
+  <polygon points="595,345 605,345 600,355" fill="#666666"/>
+  
+  <line x1="350" y1="150" x2="450" y2="150" stroke="#666666" stroke-width="2"/>
+  <polygon points="445,145 455,145 450,155" fill="#666666"/>
+  <polygon points="345,145 355,145 350,155" fill="#666666"/>
+
+  <!-- GitHub Integration -->
+  <rect x="150" y="30" width="150" height="40" rx="5" fill="#e1d5e7" stroke="#9673a6" stroke-width="2"/>
+  <text x="225" y="55" font-family="Arial" font-size="14" font-weight="bold" text-anchor="middle" fill="#333">GitHub Repositories</text>
+  
+  <line x1="225" y1="70" x2="225" y2="100" stroke="#9673a6" stroke-width="2" stroke-dasharray="5,5"/>
+  <polygon points="220,95 230,95 225,105" fill="#9673a6"/>
+
+  <!-- OpenAI Integration -->
+  <rect x="500" y="30" width="150" height="40" rx="5" fill="#e1d5e7" stroke="#9673a6" stroke-width="2"/>
+  <text x="575" y="55" font-family="Arial" font-size="14" font-weight="bold" text-anchor="middle" fill="#333">OpenAI API</text>
+  
+  <line x1="575" y1="70" x2="575" y2="100" stroke="#9673a6" stroke-width="2" stroke-dasharray="5,5"/>
+  <polygon points="570,95 580,95 575,105" fill="#9673a6"/>
+</svg>
