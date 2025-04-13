@@ -6,7 +6,7 @@ import HowItWorks from '@/components/landing/HowItWorks';
 import DashboardPreview from '@/components/landing/DashboardPreview';
 import GetStarted from '@/components/landing/GetStarted';
 import CodeSnippet from '@/components/landing/CodeSnippet';
-import Testimonials from '@/components/landing/Testimonials';
+
 import FAQ from '@/components/landing/FAQ';
 import CTA from '@/components/landing/CTA';
 import Footer from '@/components/landing/Footer';
@@ -21,7 +21,7 @@ const Home: React.FC = () => {
       <DashboardPreview />
       <CodeSnippet />
       <GetStarted />
-      <Testimonials />
+
       <FAQ />
       <CTA />
       <Footer />
