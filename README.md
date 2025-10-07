@@ -109,41 +109,70 @@ SecureScout employs a multi-agent system to identify various security vulnerabil
 ### Prerequisites
 
 - Node.js 18+ and NPM
-- PostgreSQL database
 - OpenAI API key
+- PostgreSQL database (optional - for persistent storage)
 
-### Installation
+### Local Installation
 
-1. Clone the repository:
+1. **Clone the repository:**
    ```bash
    git clone https://github.com/yourusername/securescout.git
    cd securescout
    ```
 
-2. Install dependencies:
+2. **Install dependencies:**
    ```bash
    npm install
    ```
 
-3. Set up environment variables:
-   Create a `.env` file in the root directory with the following variables:
+3. **Set up environment variables:**
+   
+   Copy the example environment file:
+   ```bash
+   cp .env.example .env
    ```
-   DATABASE_URL=postgresql://user:password@localhost:5432/securescout
-   OPENAI_API_KEY=your_openai_api_key
-   GITHUB_API_KEY=your_github_api_key
-   ```
+   
+   Edit `.env` and update the following variables:
+   
+   - **OPENAI_API_KEY** (required): Your OpenAI API key
+     - Get it from: https://platform.openai.com/api-keys
+     - Required for AI-powered vulnerability detection
+   
+   - **GITHUB_API_KEY** (optional): Your GitHub personal access token
+     - Get it from: https://github.com/settings/tokens
+     - Only required for analyzing private repositories
+   
+   - **DATABASE_URL** (optional): Your PostgreSQL connection string
+     - Format: `postgresql://username:password@localhost:5432/securescout`
+     - By default, the app uses in-memory storage (data is lost on restart)
+     - Only needed if you want persistent storage
 
-4. Initialize the database:
+4. **Set up the database (optional):**
+   
+   If you want persistent storage, set up PostgreSQL:
+   
+   a. Create a PostgreSQL database:
+   ```bash
+   createdb securescout
+   ```
+   
+   b. Add the DATABASE_URL to your `.env` file
+   
+   c. Initialize the schema:
    ```bash
    npm run db:push
    ```
+   
+   **Note:** You can skip this step for quick testing. The app will use in-memory storage by default.
 
-5. Start the development server:
+5. **Start the development server:**
    ```bash
    npm run dev
    ```
 
-6. Access the application at `http://localhost:5000`
+6. **Access the application:**
+   
+   Open your browser and navigate to `http://localhost:5000`
 
 ## Usage
 
