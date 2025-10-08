@@ -1,15 +1,17 @@
 import { InsertVulnerability } from "@shared/schema";
 import { AnalysisAgent } from '../github';
+import { aiAnalyzer } from '../ai-analyzer';
 
 /**
  * HostHeaderInjectionAgent
- * Detects Host Header Injection vulnerabilities
+ * Detects Host Header Injection vulnerabilities with AI-enhanced analysis
  */
 export const HostHeaderInjectionAgent: AnalysisAgent = {
   name: "HostHeaderInjectionAgent",
-  description: "Detects Host Header Injection vulnerabilities",
+  description: "Detects Host Header Injection vulnerabilities with AI-enhanced analysis",
   analyzeFile: async (filePath: string, content: string) => {
     const vulnerabilities: InsertVulnerability[] = [];
+    console.log(`Host Header Injection Agent: Analyzing ${filePath}`);
     const lines = content.split('\n');
     const patterns = [
       /req\.headers\.host/i,
@@ -61,10 +63,13 @@ Additional protections:
 - Implement absolute URLs instead of relative URLs
 - Be careful with password reset functionality`;
             
-            vulnerabilities.push({
+            console.log(`Host Header Injection Agent: Found potential vulnerability at line ${i + 1} in ${filePath}`);
+            
+            // Default vulnerability that will be reported
+            const defaultVulnerability = {
               repositoryId: 0, // Placeholder, will be set later
               type: "Host Header Injection",
-              severity: "critical",
+              severity: "critical" as const,
               path: filePath,
               lineStart: startLine + 1,
               lineEnd: endLine + 1,
@@ -72,8 +77,29 @@ Additional protections:
               remediation,
               description: "Host Header Injection vulnerability detected. The application uses the Host header from user requests in a security-sensitive context without proper validation.",
               references: "OWASP: Host Header Injection\nCWE-644: Improper Neutralization of HTTP Headers for Scripting Syntax",
-              status: "open"
-            });
+              status: "open" as const
+            };
+            
+            // Try AI enhancement
+            try {
+              const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+                vulnerableCode,
+                filePath,
+                'host-header-injection',
+                'Analyzing for Host Header Injection vulnerabilities'
+              );
+              
+              // Use AI analysis to enhance the vulnerability report if available
+              if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+                defaultVulnerability.remediation = aiAnalysis.remediation;
+                defaultVulnerability.description = `Host Header Injection vulnerability detected. ${aiAnalysis.explanation}`;
+              }
+            } catch (error) {
+              console.error(`Host Header Injection Agent: AI analysis failed for ${filePath}:`, error);
+            }
+            
+            // Always report the vulnerability if pattern matches
+            vulnerabilities.push(defaultVulnerability);
             
             break;
           }
@@ -81,6 +107,7 @@ Additional protections:
       }
     }
     
+    console.log(`Host Header Injection Agent: Found ${vulnerabilities.length} vulnerabilities in ${filePath}`);
     return vulnerabilities;
   }
 };

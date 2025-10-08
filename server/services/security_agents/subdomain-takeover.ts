@@ -1,13 +1,14 @@
 import { InsertVulnerability } from "@shared/schema";
 import { AnalysisAgent } from '../github';
+import { aiAnalyzer } from '../ai-analyzer';
 
 /**
  * SubdomainTakeoverAgent
- * Detects potential subdomain takeover vulnerabilities
+ * Detects potential subdomain takeover vulnerabilities with AI-enhanced analysis
  */
 export const SubdomainTakeoverAgent: AnalysisAgent = {
   name: "SubdomainTakeoverAgent",
-  description: "Detects potential subdomain takeover vulnerabilities",
+  description: "Detects potential subdomain takeover vulnerabilities with AI-enhanced analysis",
   analyzeFile: async (filePath: string, content: string) => {
     const vulnerabilities: InsertVulnerability[] = [];
     
@@ -22,8 +23,11 @@ export const SubdomainTakeoverAgent: AnalysisAgent = {
       !filePath.includes('dns') &&
       !filePath.includes('domain')
     ) {
+      console.log(`Subdomain Takeover Agent: Skipping ${filePath} - not a config file`);
       return vulnerabilities;
     }
+    
+    console.log(`Subdomain Takeover Agent: Analyzing ${filePath}`);
     
     const lines = content.split('\n');
     const patterns = [
@@ -96,10 +100,13 @@ for (const subdomain of subdomains) {
 
 4. Consider implementing DNS CAA (Certificate Authority Authorization) records to restrict which CAs can issue certificates for your domains.`;
             
-            vulnerabilities.push({
+            console.log(`Subdomain Takeover Agent: Found potential vulnerability at line ${i + 1} in ${filePath}`);
+            
+            // Default vulnerability that will be reported
+            const defaultVulnerability = {
               repositoryId: 0, // Placeholder, will be set later
               type: "Potential Subdomain Takeover",
-              severity: "high",
+              severity: "high" as const,
               path: filePath,
               lineStart: startLine + 1,
               lineEnd: endLine + 1,
@@ -107,8 +114,29 @@ for (const subdomain of subdomains) {
               remediation,
               description: "Potential subdomain takeover vulnerability detected. The configuration contains references to external hosting services. If these services are not properly configured or have been deprovisioned without removing the DNS records, it could allow attackers to claim the subdomain.",
               references: "OWASP: Subdomain Takeover\nHackerOne Reports on Subdomain Takeovers\nMITRE ATT&CK: T1584 - Compromise Infrastructure",
-              status: "open"
-            });
+              status: "open" as const
+            };
+            
+            // Try AI enhancement
+            try {
+              const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+                vulnerableCode,
+                filePath,
+                'subdomain-takeover',
+                'Analyzing for subdomain takeover vulnerabilities'
+              );
+              
+              // Use AI analysis to enhance the vulnerability report if available
+              if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+                defaultVulnerability.remediation = aiAnalysis.remediation;
+                defaultVulnerability.description = `Subdomain takeover risk detected. ${aiAnalysis.explanation}`;
+              }
+            } catch (error) {
+              console.error(`Subdomain Takeover Agent: AI analysis failed for ${filePath}:`, error);
+            }
+            
+            // Always report the vulnerability if pattern matches
+            vulnerabilities.push(defaultVulnerability);
             
             break;
           }
@@ -116,6 +144,7 @@ for (const subdomain of subdomains) {
       }
     }
     
+    console.log(`Subdomain Takeover Agent: Found ${vulnerabilities.length} vulnerabilities in ${filePath}`);
     return vulnerabilities;
   }
 };

@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { z } from "zod";
 import { githubUrlSchema, insertRepositorySchema } from "@shared/schema";
-import { githubAnalyzer } from "./services/github";
+import { githubMCPService } from "./services/mcp-github";
 import { sandboxService } from "./services/sandbox";
 
 // Security analysis is now performed by the GitHubAnalyzer and specialized agents
@@ -63,10 +63,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const repository = await storage.createRepository(newRepo);
       
-      // Start repository analysis in the background
+      // Start repository analysis in the background using GitHub MCP
       setImmediate(async () => {
         try {
-          await githubAnalyzer.analyzeRepository(repository);
+          await githubMCPService.analyzeRepository(repository);
         } catch (error) {
           console.error("Error during repository analysis:", error);
           await storage.updateRepository(repository.id, { status: "failed" });

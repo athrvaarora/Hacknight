@@ -15,82 +15,76 @@ import { aiAnalyzer } from '../ai-analyzer';
  */
 export const NoSqlInjectionAgent: AnalysisAgent = {
   name: 'NoSQL Injection Detection',
-  description: 'Identifies NoSQL injection vulnerabilities where user input can be used to manipulate database queries',
+  description: 'Production-grade NoSQL injection detection with comprehensive line-by-line analysis, operator injection detection, and AI-powered verification',
   
   async analyzeFile(filePath: string, content: string): Promise<InsertVulnerability[]> {
     const vulnerabilities: InsertVulnerability[] = [];
     
     // Skip files that are unlikely to contain NoSQL injection issues
     if (!isRelevantFile(filePath, content)) {
+      console.log(`NoSQL Injection Agent: Skipping ${filePath} - not relevant`);
       return vulnerabilities;
     }
 
-    // Get all lines of the file
+    console.log(`\n${'='.repeat(80)}`);
+    console.log(`NOSQL INJECTION AGENT: STARTING COMPREHENSIVE ANALYSIS`);
+    console.log(`File: ${filePath}`);
+    console.log(`Size: ${content.length} characters, ${content.split('\n').length} lines`);
+    console.log(`${'='.repeat(80)}\n`);
+    
     const lines = content.split('\n');
     
-    // Check for NoSQL operations with user input
-    for (let i = 0; i < lines.length; i++) {
-      const lineNumber = i + 1;
-      const line = lines[i];
+    // Phase 1: Basic Pattern Detection
+    console.log(`[Phase 1/5] Performing basic NoSQL operation detection...`);
+    const basicVulnerabilities = await detectBasicNoSqlInjection(lines, filePath, content);
+    console.log(`  ✓ Found ${basicVulnerabilities.length} basic vulnerabilities`);
+    vulnerabilities.push(...basicVulnerabilities);
+    
+    // Phase 2: Operator Injection Detection
+    console.log(`\n[Phase 2/5] Detecting NoSQL operator injection attacks...`);
+    const operatorVulnerabilities = await detectOperatorInjection(lines, filePath, content);
+    console.log(`  ✓ Found ${operatorVulnerabilities.length} operator injection vulnerabilities`);
+    
+    // Phase 3: $where Clause Injection
+    console.log(`\n[Phase 3/5] Analyzing $where clause vulnerabilities...`);
+    const whereVulnerabilities = await detectWhereClauseInjection(lines, filePath, content);
+    console.log(`  ✓ Found ${whereVulnerabilities.length} $where clause vulnerabilities`);
+    
+    // Phase 4: Authentication Bypass Patterns
+    console.log(`\n[Phase 4/5] Checking for authentication bypass patterns...`);
+    const authBypassVulnerabilities = await detectAuthBypassPatterns(lines, filePath, content);
+    console.log(`  ✓ Found ${authBypassVulnerabilities.length} auth bypass vulnerabilities`);
+    
+    // Phase 5: Advanced NoSQL Injection Vectors
+    console.log(`\n[Phase 5/5] Scanning for advanced injection vectors...`);
+    const advancedVulnerabilities = await detectAdvancedNoSqlInjection(lines, filePath, content);
+    console.log(`  ✓ Found ${advancedVulnerabilities.length} advanced vulnerabilities`);
+    
+    // Deduplicate all vulnerabilities
+    const allNewVulnerabilities = [
+      ...operatorVulnerabilities,
+      ...whereVulnerabilities,
+      ...authBypassVulnerabilities,
+      ...advancedVulnerabilities
+    ];
+    
+    if (allNewVulnerabilities.length > 0) {
+      const uniqueVulnerabilities = allNewVulnerabilities.filter(vulnToAdd => {
+        return !vulnerabilities.some(existingVuln => 
+          existingVuln.path === vulnToAdd.path && 
+          Math.abs(existingVuln.lineStart - vulnToAdd.lineStart) < 3
+        );
+      });
       
-      // Skip comments and empty lines
-      if (/^\s*(\/\/|#|\/\*|\*|<!--)/.test(line) || line.trim() === '') {
-        continue;
-      }
-      
-      // Check for NoSQL database operations with potential user input
-      if (hasNoSqlOperationWithUserInput(line)) {
-        // Get context around the vulnerable line
-        const contextLines = getContextLines(lines, i, 5);
-        const vulnerableCode = contextLines.join('\n');
-        
-        // Check if there is proper input validation or sanitization
-        if (!hasNoSqlSanitization(vulnerableCode)) {
-          try {
-            // Use AI to validate vulnerability and provide additional context
-            const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
-              vulnerableCode,
-              filePath,
-              'nosql-injection',
-              'Checking for NoSQL injection vulnerabilities'
-            );
-            
-            if (aiAnalysis.isVulnerable) {
-              vulnerabilities.push({
-                repositoryId: 0, // Will be set by the caller
-                type: 'NoSQL Injection',
-                severity: 'high',
-                path: filePath,
-                lineStart: Math.max(1, lineNumber - 5),
-                lineEnd: Math.min(lines.length, lineNumber + 5),
-                vulnerableCode,
-                remediation: aiAnalysis.remediation || getNoSqlRemediation(filePath),
-                description: `NoSQL injection vulnerability detected. ${aiAnalysis.explanation}`,
-                references: 'https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/07-Input_Validation_Testing/05.6-Testing_for_NoSQL_Injection',
-                status: 'open'
-              });
-            }
-          } catch (error) {
-            console.error(`Error analyzing NoSQL injection with AI for ${filePath}:`, error);
-            
-            // Fallback to pattern-based detection
-            vulnerabilities.push({
-              repositoryId: 0, // Will be set by the caller
-              type: 'NoSQL Injection',
-              severity: 'high',
-              path: filePath,
-              lineStart: Math.max(1, lineNumber - 5),
-              lineEnd: Math.min(lines.length, lineNumber + 5),
-              vulnerableCode,
-              remediation: getNoSqlRemediation(filePath),
-              description: 'Potential NoSQL injection vulnerability detected. User input appears to be used directly in NoSQL database operations without proper validation or sanitization.',
-              references: 'https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/07-Input_Validation_Testing/05.6-Testing_for_NoSQL_Injection',
-              status: 'open'
-            });
-          }
-        }
-      }
+      console.log(`  ✓ ${uniqueVulnerabilities.length} unique vulnerabilities after deduplication`);
+      vulnerabilities.push(...uniqueVulnerabilities);
     }
+    
+    console.log(`\n${'='.repeat(80)}`);
+    console.log(`NOSQL INJECTION ANALYSIS COMPLETE`);
+    console.log(`Total Vulnerabilities Found: ${vulnerabilities.length}`);
+    console.log(`Severity Breakdown: ${getSeverityBreakdown(vulnerabilities)}`);
+    console.log(`${'='.repeat(80)}\n`);
     
     return vulnerabilities;
   }
@@ -100,20 +94,16 @@ export const NoSqlInjectionAgent: AnalysisAgent = {
  * Check if file is relevant for NoSQL injection analysis
  */
 function isRelevantFile(filePath: string, content: string): boolean {
-  // Check file extension
-  const isRelevantExtension = /\.(js|ts|jsx|tsx|py|php|rb|java)$/i.test(filePath);
+  // Check file extension - MORE permissive
+  const isRelevantExtension = /\.(js|ts|jsx|tsx|py|php|rb|java|go|cs|scala|kt|swift|rs)$/i.test(filePath);
   
-  // Skip test files and documentation
+  // Skip ONLY test files and documentation
   const isTestFile = /(\btest\b|spec|\.test\.|\.spec\.|_test\.|_spec\.)/i.test(filePath);
-  const isDocFile = /\.(md|txt|json|yml|yaml|css|scss|html)$/i.test(filePath);
+  const isDocFile = /\.(md|txt|json|yml|yaml|css|scss)$/i.test(filePath);
   
-  // Only process relevant files that aren't tests or documentation
-  if (!isRelevantExtension || isTestFile || isDocFile) {
-    return false;
-  }
-  
-  // Check for NoSQL database related content
-  return hasNoSqlContent(content);
+  // More permissive: analyze ANY code file to catch ALL NoSQL injection vulnerabilities
+  // Don't require NoSQL patterns in advance - check line by line instead
+  return isRelevantExtension && !isTestFile && !isDocFile;
 }
 
 /**
@@ -657,4 +647,499 @@ function safeQuery(userInput):
 
 Always refer to database-specific documentation for secure query patterns, as implementation details vary significantly between NoSQL database types.`;
   }
+}
+
+/**
+ * Phase 1: Basic NoSQL Injection Detection
+ */
+async function detectBasicNoSqlInjection(
+  lines: string[],
+  filePath: string,
+  content: string
+): Promise<InsertVulnerability[]> {
+  const vulnerabilities: InsertVulnerability[] = [];
+  console.log(`  → Scanning ${lines.length} lines for basic NoSQL patterns...`);
+  
+  let patternsMatched = 0;
+  
+  for (let i = 0; i < lines.length; i++) {
+    const lineNumber = i + 1;
+    const line = lines[i];
+    
+    // Skip comments and empty lines
+    if (/^\s*(\/\/|#|\/\*|\*|<!--)/.test(line) || line.trim() === '') {
+      continue;
+    }
+    
+    // Check for NoSQL database operations with potential user input
+    if (hasNoSqlOperationWithUserInput(line)) {
+      patternsMatched++;
+      console.log(`    🔍 Line ${lineNumber}: NoSQL operation with user input detected`);
+      console.log(`       Code: ${line.trim().substring(0, 80)}${line.trim().length > 80 ? '...' : ''}`);
+      
+      // Get context around the vulnerable line
+      const contextLines = getContextLines(lines, i, 5);
+      const vulnerableCode = contextLines.join('\n');
+      
+      // Check if there is proper input validation or sanitization
+      if (!hasNoSqlSanitization(vulnerableCode)) {
+        console.log(`       ⚠️  NO SANITIZATION FOUND - vulnerability confirmed`);
+        
+        // Default vulnerability that will be reported
+        const defaultVulnerability = {
+          repositoryId: 0,
+          type: 'NoSQL Injection',
+          severity: 'high' as const,
+          path: filePath,
+          lineStart: Math.max(1, lineNumber - 5),
+          lineEnd: Math.min(lines.length, lineNumber + 5),
+          vulnerableCode,
+          remediation: getNoSqlRemediation(filePath),
+          description: 'NoSQL injection vulnerability detected. User input appears to be used directly in NoSQL database operations without proper validation or sanitization, allowing attackers to manipulate queries.',
+          references: 'OWASP: NoSQL Injection\nCWE-943: Improper Neutralization of Special Elements in Data Query Logic\nMITRE ATT&CK: T1190 - Exploit Public-Facing Application',
+          status: 'open' as const
+        };
+        
+        // AI enhancement
+        console.log(`       🤖 Requesting AI analysis...`);
+        try {
+          const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+            vulnerableCode,
+            filePath,
+            'nosql-injection',
+            `NoSQL injection at line ${lineNumber}. Checking for proper input validation and sanitization.`
+          );
+          
+          if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+            defaultVulnerability.remediation = aiAnalysis.remediation;
+            defaultVulnerability.description = `NoSQL injection vulnerability: ${aiAnalysis.explanation}`;
+            console.log(`       ✓ AI confirmed (confidence: ${Math.round(aiAnalysis.confidence * 100)}%)`);
+          } else if (aiAnalysis.remediation) {
+            defaultVulnerability.remediation = aiAnalysis.remediation;
+            console.log(`       ℹ️  AI provided remediation`);
+          }
+        } catch (error) {
+          console.error(`       ✗ AI analysis failed:`, error);
+        }
+        
+        vulnerabilities.push(defaultVulnerability);
+        console.log(`       📝 Vulnerability recorded\n`);
+      } else {
+        console.log(`       ✓ Protected by sanitization - safe\n`);
+      }
+    }
+  }
+  
+  console.log(`  ✓ Matched ${patternsMatched} patterns`);
+  return vulnerabilities;
+}
+
+/**
+ * Phase 2: Operator Injection Detection
+ * Detects MongoDB operator injection ($ne, $gt, $regex, etc.)
+ */
+async function detectOperatorInjection(
+  lines: string[],
+  filePath: string,
+  content: string
+): Promise<InsertVulnerability[]> {
+  const vulnerabilities: InsertVulnerability[] = [];
+  console.log(`  → Checking for MongoDB operator injection vulnerabilities...`);
+  
+  const operatorPatterns = [
+    {
+      regex: /\{\s*\$ne\s*:/i,
+      operator: '$ne',
+      severity: 'critical',
+      description: 'MongoDB $ne (not equal) operator injection vulnerability'
+    },
+    {
+      regex: /\{\s*\$gt\s*:/i,
+      operator: '$gt',
+      severity: 'high',
+      description: 'MongoDB $gt (greater than) operator injection vulnerability'
+    },
+    {
+      regex: /\{\s*\$lt\s*:/i,
+      operator: '$lt',
+      severity: 'high',
+      description: 'MongoDB $lt (less than) operator injection vulnerability'
+    },
+    {
+      regex: /\{\s*\$regex\s*:/i,
+      operator: '$regex',
+      severity: 'high',
+      description: 'MongoDB $regex operator injection vulnerability - can lead to ReDoS'
+    },
+    {
+      regex: /\{\s*\$or\s*:/i,
+      operator: '$or',
+      severity: 'critical',
+      description: 'MongoDB $or operator injection vulnerability - can bypass authentication'
+    },
+    {
+      regex: /\{\s*\$nin\s*:/i,
+      operator: '$nin',
+      severity: 'high',
+      description: 'MongoDB $nin (not in) operator injection vulnerability'
+    }
+  ];
+  
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const lineNumber = i + 1;
+    
+    for (const pattern of operatorPatterns) {
+      if (pattern.regex.test(line)) {
+        // Check if this is near user input
+        const contextLines = getContextLines(lines, i, 7);
+        const contextCode = contextLines.join('\n');
+        
+        if (/req\.|request\.|params|query|body|user|input/i.test(contextCode)) {
+          console.log(`    ⚠️  Line ${lineNumber}: ${pattern.operator} operator with user input`);
+          
+          if (!hasNoSqlSanitization(contextCode)) {
+            const startLine = Math.max(0, i - 5);
+            const endLine = Math.min(lines.length - 1, i + 5);
+            const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+            
+            const defaultVulnerability = {
+              repositoryId: 0,
+              type: `NoSQL Injection (${pattern.operator})`,
+              severity: pattern.severity as any,
+              path: filePath,
+              lineStart: startLine + 1,
+              lineEnd: endLine + 1,
+              vulnerableCode,
+              remediation: getNoSqlRemediation(filePath),
+              description: `${pattern.description}. Attackers can inject MongoDB operators through user input to manipulate query logic.`,
+              references: 'OWASP: NoSQL Injection\nCWE-943: Improper Neutralization of Special Elements in Data Query Logic\nMongoDB Operator Injection',
+              status: 'open' as const
+            };
+            
+            try {
+              const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+                vulnerableCode,
+                filePath,
+                'nosql-injection',
+                `MongoDB ${pattern.operator} operator injection detected. Analyze for proper input validation.`
+              );
+              
+              if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+                defaultVulnerability.remediation = aiAnalysis.remediation;
+                defaultVulnerability.description = `${pattern.description}: ${aiAnalysis.explanation}`;
+                console.log(`       ✓ AI confirmed (confidence: ${Math.round(aiAnalysis.confidence * 100)}%)`);
+              }
+            } catch (error) {
+              console.error(`       ✗ AI analysis failed:`, error);
+            }
+            
+            vulnerabilities.push(defaultVulnerability);
+            break;
+          } else {
+            console.log(`       ✓ Protected by sanitization`);
+          }
+        }
+      }
+    }
+  }
+  
+  return vulnerabilities;
+}
+
+/**
+ * Phase 3: $where Clause Injection Detection
+ * JavaScript injection via MongoDB $where
+ */
+async function detectWhereClauseInjection(
+  lines: string[],
+  filePath: string,
+  content: string
+): Promise<InsertVulnerability[]> {
+  const vulnerabilities: InsertVulnerability[] = [];
+  console.log(`  → Analyzing $where clause usage for injection risks...`);
+  
+  const wherePattern = /\$where\s*:\s*['"`]/i;
+  
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const lineNumber = i + 1;
+    
+    if (wherePattern.test(line)) {
+      console.log(`    ⚠️  Line ${lineNumber}: $where clause detected`);
+      
+      const contextLines = getContextLines(lines, i, 7);
+      const contextCode = contextLines.join('\n');
+      
+      // Check for user input in $where clause
+      if (/\$\{|concat|req\.|params|query|body|user|input/i.test(contextCode)) {
+        console.log(`       ⚠️  User input detected in $where clause - CRITICAL`);
+        
+        const startLine = Math.max(0, i - 5);
+        const endLine = Math.min(lines.length - 1, i + 5);
+        const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+        
+        const defaultVulnerability = {
+          repositoryId: 0,
+          type: 'NoSQL Injection ($where JavaScript)',
+          severity: 'critical' as const,
+          path: filePath,
+          lineStart: startLine + 1,
+          lineEnd: endLine + 1,
+          vulnerableCode,
+          remediation: `MongoDB $where clause with user input is extremely dangerous. Replace with safe alternatives:
+
+\`\`\`javascript
+// VULNERABLE CODE:
+const username = req.query.username;
+db.collection('users').find({
+  $where: \`this.username == '\${username}'\`  // JavaScript injection!
+});
+
+// SECURE CODE - Use standard query operators:
+const username = req.query.username;
+db.collection('users').find({
+  username: username  // Safe - uses BSON matching
+});
+
+// If you must use $where, use $function with proper validation (MongoDB 4.4+):
+db.collection('users').find({
+  $expr: {
+    $function: {
+      body: function(username) {
+        return this.username === username;
+      },
+      args: [req.query.username],  // Passed as argument
+      lang: "js"
+    }
+  }
+});
+\`\`\`
+
+Best practice: Avoid $where entirely and use standard query operators.`,
+          description: 'Critical MongoDB $where clause injection vulnerability. User input is used in JavaScript code executed by MongoDB, allowing arbitrary JavaScript injection and potential server compromise.',
+          references: 'OWASP: NoSQL Injection\nCWE-943: Improper Neutralization\nMongoDB Security: $where operator',
+          status: 'open' as const
+        };
+        
+        try {
+          const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+            vulnerableCode,
+            filePath,
+            'nosql-injection',
+            'Critical: MongoDB $where clause with user input - JavaScript injection risk'
+          );
+          
+          if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+            defaultVulnerability.remediation = aiAnalysis.remediation;
+            defaultVulnerability.description = `Critical $where injection: ${aiAnalysis.explanation}`;
+            console.log(`       ✓ AI confirmed (confidence: ${Math.round(aiAnalysis.confidence * 100)}%)`);
+          }
+        } catch (error) {
+          console.error(`       ✗ AI analysis failed:`, error);
+        }
+        
+        vulnerabilities.push(defaultVulnerability);
+      }
+    }
+  }
+  
+  return vulnerabilities;
+}
+
+/**
+ * Phase 4: Authentication Bypass Pattern Detection
+ */
+async function detectAuthBypassPatterns(
+  lines: string[],
+  filePath: string,
+  content: string
+): Promise<InsertVulnerability[]> {
+  const vulnerabilities: InsertVulnerability[] = [];
+  console.log(`  → Checking for authentication bypass patterns...`);
+  
+  // Look for login/auth functions
+  const authPatterns = /login|auth|signin|authenticate|verify.*password/i;
+  
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const lineNumber = i + 1;
+    
+    if (authPatterns.test(line) && /find|findOne/i.test(line)) {
+      // Get larger context for auth functions
+      const contextStart = Math.max(0, i - 10);
+      const contextEnd = Math.min(lines.length - 1, i + 10);
+      const contextLines = lines.slice(contextStart, contextEnd + 1);
+      const contextCode = contextLines.join('\n');
+      
+      // Check if password field is vulnerable to operator injection
+      if (/password\s*:\s*(req\.|request\.|params|query|body)/i.test(contextCode) &&
+          !hasNoSqlSanitization(contextCode)) {
+        console.log(`    ⚠️  Line ${lineNumber}: Authentication bypass vulnerability`);
+        
+        const vulnerableCode = contextCode;
+        
+        const defaultVulnerability = {
+          repositoryId: 0,
+          type: 'NoSQL Injection (Authentication Bypass)',
+          severity: 'critical' as const,
+          path: filePath,
+          lineStart: contextStart + 1,
+          lineEnd: contextEnd + 1,
+          vulnerableCode,
+          remediation: `Prevent authentication bypass via operator injection:
+
+\`\`\`javascript
+// VULNERABLE CODE:
+app.post('/login', async (req, res) => {
+  const { username, password } = req.body;
+  // Direct use - attacker can send {"password": {"$ne": null}}
+  const user = await User.findOne({ username, password });
+  if (user) {
+    // Login success - BYPASSED!
+  }
+});
+
+// SECURE CODE:
+app.post('/login', async (req, res) => {
+  const { username, password } = req.body;
+  
+  // Validate input types
+  if (typeof username !== 'string' || typeof password !== 'string') {
+    return res.status(400).json({ error: 'Invalid input' });
+  }
+  
+  // Find user by username only
+  const user = await User.findOne({ username: username });
+  
+  if (!user) {
+    return res.status(401).json({ error: 'Invalid credentials' });
+  }
+  
+  // Compare hashed password securely
+  const bcrypt = require('bcrypt');
+  const isValid = await bcrypt.compare(password, user.hashedPassword);
+  
+  if (!isValid) {
+    return res.status(401).json({ error: 'Invalid credentials' });
+  }
+  
+  // Login success
+  res.json({ token: generateToken(user.id) });
+});
+\`\`\``,
+          description: 'Critical authentication bypass vulnerability. Attackers can inject NoSQL operators like {"$ne": null} to bypass password checks and gain unauthorized access.',
+          references: 'OWASP: NoSQL Injection\nCWE-287: Improper Authentication\nNoSQL Injection Authentication Bypass',
+          status: 'open' as const
+        };
+        
+        try {
+          const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+            vulnerableCode,
+            filePath,
+            'nosql-injection',
+            'Authentication bypass via NoSQL operator injection. Check password field handling.'
+          );
+          
+          if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+            defaultVulnerability.remediation = aiAnalysis.remediation;
+            defaultVulnerability.description = `Authentication bypass: ${aiAnalysis.explanation}`;
+            console.log(`       ✓ AI confirmed (confidence: ${Math.round(aiAnalysis.confidence * 100)}%)`);
+          }
+        } catch (error) {
+          console.error(`       ✗ AI analysis failed:`, error);
+        }
+        
+        vulnerabilities.push(defaultVulnerability);
+      }
+    }
+  }
+  
+  return vulnerabilities;
+}
+
+/**
+ * Phase 5: Advanced NoSQL Injection Detection
+ * Includes JSON.parse vulnerabilities, aggregation pipeline injection, etc.
+ */
+async function detectAdvancedNoSqlInjection(
+  lines: string[],
+  filePath: string,
+  content: string
+): Promise<InsertVulnerability[]> {
+  const vulnerabilities: InsertVulnerability[] = [];
+  console.log(`  → Scanning for advanced NoSQL injection vectors...`);
+  
+  // JSON.parse with user input
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const lineNumber = i + 1;
+    
+    if (/JSON\.parse\s*\(/i.test(line) && /req\.|params|query|body/i.test(line)) {
+      console.log(`    ⚠️  Line ${lineNumber}: JSON.parse with user input`);
+      
+      const contextLines = getContextLines(lines, i, 7);
+      const contextCode = contextLines.join('\n');
+      
+      if (/find|findOne|update|delete|insert|aggregate/i.test(contextCode)) {
+        const startLine = Math.max(0, i - 5);
+        const endLine = Math.min(lines.length - 1, i + 5);
+        const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+        
+        const defaultVulnerability = {
+          repositoryId: 0,
+          type: 'NoSQL Injection (JSON Parsing)',
+          severity: 'critical' as const,
+          path: filePath,
+          lineStart: startLine + 1,
+          lineEnd: endLine + 1,
+          vulnerableCode,
+          remediation: getNoSqlRemediation(filePath),
+          description: 'NoSQL injection via JSON.parse. Attackers can inject malicious JSON containing NoSQL operators that get parsed and executed.',
+          references: 'OWASP: NoSQL Injection\nCWE-943\nJSON Injection',
+          status: 'open' as const
+        };
+        
+        try {
+          const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+            vulnerableCode,
+            filePath,
+            'nosql-injection',
+            'JSON.parse with user input used in database query - operator injection risk'
+          );
+          
+          if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+            defaultVulnerability.remediation = aiAnalysis.remediation;
+            defaultVulnerability.description = `JSON parsing injection: ${aiAnalysis.explanation}`;
+          }
+        } catch (error) {
+          console.error(`       ✗ AI analysis failed:`, error);
+        }
+        
+        vulnerabilities.push(defaultVulnerability);
+      }
+    }
+  }
+  
+  return vulnerabilities;
+}
+
+/**
+ * Get severity breakdown for logging
+ */
+function getSeverityBreakdown(vulnerabilities: InsertVulnerability[]): string {
+  const counts = {
+    critical: 0,
+    high: 0,
+    moderate: 0,
+    low: 0
+  };
+  
+  for (const vuln of vulnerabilities) {
+    if (vuln.severity in counts) {
+      counts[vuln.severity as keyof typeof counts]++;
+    }
+  }
+  
+  return `Critical: ${counts.critical}, High: ${counts.high}, Moderate: ${counts.moderate}, Low: ${counts.low}`;
 }

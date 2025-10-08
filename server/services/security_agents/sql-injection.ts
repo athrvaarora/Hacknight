@@ -8,28 +8,43 @@ import { aiAnalyzer } from '../ai-analyzer';
  */
 export const SqlInjectionAgent: AnalysisAgent = {
   name: "SqlInjectionAgent",
-  description: "AI-powered SQL injection vulnerability detection with context-aware analysis",
+  description: "Production-grade SQL injection detection with comprehensive line-by-line analysis, advanced data flow tracking, and AI-powered verification",
   async analyzeFile(filePath: string, content: string): Promise<InsertVulnerability[]> {
     const vulnerabilities: InsertVulnerability[] = [];
     
     // Skip files that don't contain SQL-related code
     if (!hasDbContent(content)) {
+      console.log(`SQL Injection Agent: Skipping ${filePath} - no database content found`);
       return vulnerabilities;
     }
     
-    // Parse the file into an AST-like structure for more intelligent analysis
-    const codeStructure = analyzeCodeStructure(content, filePath);
+    console.log(`\n${'='.repeat(80)}`);
+    console.log(`SQL INJECTION AGENT: STARTING COMPREHENSIVE ANALYSIS`);
+    console.log(`File: ${filePath}`);
+    console.log(`Size: ${content.length} characters, ${content.split('\n').length} lines`);
+    console.log(`${'='.repeat(80)}\n`);
     
-    // Track data flow and identify SQL query construction
+    // Phase 1: Deep Code Structure Analysis
+    console.log(`[Phase 1/5] Building comprehensive code structure map...`);
+    const codeStructure = analyzeCodeStructure(content, filePath);
+    console.log(`  ✓ Identified ${codeStructure.functions.length} functions`);
+    console.log(`  ✓ Found ${codeStructure.databaseOperations.length} database operations`);
+    console.log(`  ✓ Detected ${codeStructure.userInputs.length} user input sources`);
+    console.log(`  ✓ Language: ${codeStructure.language}, Framework: ${codeStructure.framework}`);
+    
+    // Phase 2: Advanced Data Flow Analysis
+    console.log(`\n[Phase 2/5] Performing advanced taint analysis and data flow tracking...`);
     const dataFlowResults = analyzeDataFlow(codeStructure);
+    console.log(`  ✓ Tracked ${dataFlowResults.variableAssignments.length} variable assignments`);
+    console.log(`  ✓ Monitored ${dataFlowResults.variableUsages.length} variable usages in DB operations`);
+    console.log(`  ✓ Identified ${dataFlowResults.flowPaths.length} data flow paths`);
     
     // Get functions that deal with database operations
     const dbFunctions = extractDatabaseFunctions(codeStructure);
-    
-    // Identify user input sources
     const userInputSources = identifyUserInputSources(codeStructure);
     
-    // Check for SQL injection by analyzing data flow from user inputs to database queries
+    // Phase 3: Vulnerability Detection via Data Flow
+    console.log(`\n[Phase 3/5] Detecting SQL injection via data flow analysis...`);
     const sqlInjectionVulnerabilities = await detectSqlInjectionVulnerabilities(
       codeStructure,
       dataFlowResults,
@@ -37,23 +52,38 @@ export const SqlInjectionAgent: AnalysisAgent = {
       userInputSources,
       filePath
     );
-    
-    // Add vulnerabilities found through advanced analysis
+    console.log(`  ✓ Data flow analysis found ${sqlInjectionVulnerabilities.length} vulnerabilities`);
     vulnerabilities.push(...sqlInjectionVulnerabilities);
     
-    // Fallback to pattern-based detection for additional coverage
+    // Phase 4: Line-by-Line Deep Pattern Matching
+    console.log(`\n[Phase 4/5] Performing comprehensive line-by-line pattern analysis...`);
     const patternBasedVulnerabilities = await detectPatternBasedVulnerabilities(content, filePath);
-    if (patternBasedVulnerabilities.length > 0) {
-      // Deduplicate by comparing locations
-      const uniqueVulnerabilities = patternBasedVulnerabilities.filter(vulnToAdd => {
+    console.log(`  ✓ Pattern matching found ${patternBasedVulnerabilities.length} potential issues`);
+    
+    // Phase 5: Advanced Pattern Detection (ORM misuse, stored procedures, second-order)
+    console.log(`\n[Phase 5/5] Checking for advanced SQL injection vectors...`);
+    const advancedVulnerabilities = await detectAdvancedSqlInjectionPatterns(content, filePath, codeStructure);
+    console.log(`  ✓ Advanced analysis found ${advancedVulnerabilities.length} additional issues`);
+    
+    // Deduplicate all vulnerabilities
+    const allNewVulnerabilities = [...patternBasedVulnerabilities, ...advancedVulnerabilities];
+    if (allNewVulnerabilities.length > 0) {
+      const uniqueVulnerabilities = allNewVulnerabilities.filter(vulnToAdd => {
         return !vulnerabilities.some(existingVuln => 
           existingVuln.path === vulnToAdd.path && 
-          existingVuln.lineStart === vulnToAdd.lineStart
+          Math.abs(existingVuln.lineStart - vulnToAdd.lineStart) < 3 // Within 3 lines considered duplicate
         );
       });
       
+      console.log(`  ✓ ${uniqueVulnerabilities.length} unique vulnerabilities after deduplication`);
       vulnerabilities.push(...uniqueVulnerabilities);
     }
+    
+    console.log(`\n${'='.repeat(80)}`);
+    console.log(`SQL INJECTION ANALYSIS COMPLETE`);
+    console.log(`Total Vulnerabilities Found: ${vulnerabilities.length}`);
+    console.log(`Severity Breakdown: ${getSeverityBreakdown(vulnerabilities)}`);
+    console.log(`${'='.repeat(80)}\n`);
     
     return vulnerabilities;
   }
@@ -74,7 +104,8 @@ function analyzeCodeStructure(content: string, filePath: string) {
     dataFlow: [] as any[],
     language: detectLanguage(filePath),
     framework: detectFramework(content, filePath),
-    filePath
+    filePath,
+    body: content  // Add the original content for data flow analysis
   };
   
   // Extract functions and their structure
@@ -546,124 +577,233 @@ async function detectSqlInjectionVulnerabilities(
 }
 
 /**
- * Fallback to pattern-based detection for additional coverage
+ * Comprehensive line-by-line pattern-based detection
+ * Scans every single line for SQL injection patterns with detailed logging
  */
 async function detectPatternBasedVulnerabilities(content: string, filePath: string): Promise<InsertVulnerability[]> {
   const vulnerabilities: InsertVulnerability[] = [];
   const lines = content.split('\n');
   
+  console.log(`  → Scanning ${lines.length} lines for SQL injection patterns...`);
+  
   const patterns = [
     {
       regex: /SELECT\s+.*\s+FROM\s+.*\s+WHERE\s+.*['"]?\s*\+\s*/i,
       severity: "critical",
-      description: "SQL injection vulnerability (string concatenation in WHERE clause)"
+      description: "SQL injection via string concatenation in WHERE clause",
+      category: "String Concatenation"
     },
     {
       regex: /SELECT\s+.*\s+FROM\s+.*\s+WHERE\s+.*\$\{/i,
       severity: "critical", 
-      description: "SQL injection vulnerability (template literal in WHERE clause)"
+      description: "SQL injection via template literal in WHERE clause",
+      category: "Template Literal"
+    },
+    {
+      regex: /SELECT\s+.*\s+FROM\s+.*\s+WHERE\s+.*\+\s*['"`]/i,
+      severity: "critical",
+      description: "SQL injection via concatenation in WHERE clause (reversed)",
+      category: "String Concatenation"
     },
     {
       regex: /UPDATE\s+.*\s+SET\s+.*\s*=\s*['"]?\s*\+\s*/i,
       severity: "critical",
-      description: "SQL injection vulnerability (string concatenation in UPDATE statement)"
+      description: "SQL injection via string concatenation in UPDATE statement",
+      category: "String Concatenation"
+    },
+    {
+      regex: /UPDATE\s+.*\s+SET\s+.*\$\{/i,
+      severity: "critical",
+      description: "SQL injection via template literal in UPDATE statement",
+      category: "Template Literal"
     },
     {
       regex: /INSERT\s+INTO\s+.*\s+VALUES\s*\(\s*['"]?\s*\+\s*/i,
       severity: "critical", 
-      description: "SQL injection vulnerability (string concatenation in INSERT statement)"
+      description: "SQL injection via string concatenation in INSERT statement",
+      category: "String Concatenation"
+    },
+    {
+      regex: /INSERT\s+INTO\s+.*\s+VALUES\s*\(.*\$\{/i,
+      severity: "critical",
+      description: "SQL injection via template literal in INSERT statement",
+      category: "Template Literal"
     },
     {
       regex: /DELETE\s+FROM\s+.*\s+WHERE\s+.*['"]?\s*\+\s*/i,
       severity: "critical",
-      description: "SQL injection vulnerability (string concatenation in DELETE statement)"
+      description: "SQL injection via string concatenation in DELETE statement",
+      category: "String Concatenation"
+    },
+    {
+      regex: /DELETE\s+FROM\s+.*\s+WHERE\s+.*\$\{/i,
+      severity: "critical",
+      description: "SQL injection via template literal in DELETE statement",
+      category: "Template Literal"
     },
     {
       regex: /query\s*\(\s*['"\`].+\$\{/i,
       severity: "critical",
-      description: "SQL injection vulnerability (unsanitized template literal in query)"
+      description: "SQL injection via template literal in query() method",
+      category: "Template Literal"
+    },
+    {
+      regex: /query\s*\(\s*['"\`].*\+/i,
+      severity: "critical",
+      description: "SQL injection via string concatenation in query() method",
+      category: "String Concatenation"
     },
     {
       regex: /execute\s*\(\s*['"\`].+\$\{/i,
       severity: "critical",
-      description: "SQL injection vulnerability (unsanitized template literal in execute)"
+      description: "SQL injection via template literal in execute() method",
+      category: "Template Literal"
+    },
+    {
+      regex: /execute\s*\(\s*['"\`].*\+/i,
+      severity: "critical",
+      description: "SQL injection via string concatenation in execute() method",
+      category: "String Concatenation"
     },
     {
       regex: /db\.query\s*\(\s*['"\`][^'"\`]*\$\{.*?\}/i,
       severity: "critical",
-      description: "SQL injection vulnerability (unsanitized template literal in db.query)"
+      description: "SQL injection via template literal in db.query()",
+      category: "Template Literal"
     },
     {
       regex: /conn\.query\s*\(\s*['"\`][^'"\`]*\$\{.*?\}/i,
       severity: "critical",
-      description: "SQL injection vulnerability (unsanitized template literal in conn.query)"
+      description: "SQL injection via template literal in conn.query()",
+      category: "Template Literal"
     },
     {
       regex: /connection\.query\s*\(\s*['"\`][^'"\`]*\$\{.*?\}/i,
       severity: "critical",
-      description: "SQL injection vulnerability (unsanitized template literal in connection.query)"
+      description: "SQL injection via template literal in connection.query()",
+      category: "Template Literal"
+    },
+    {
+      regex: /\.format\s*\(\s*['"\`].*SELECT.*['"\`]/i,
+      severity: "high",
+      description: "Potential SQL injection via string formatting in SELECT",
+      category: "String Formatting"
+    },
+    {
+      regex: /\.format\s*\(\s*['"\`].*INSERT.*['"\`]/i,
+      severity: "high",
+      description: "Potential SQL injection via string formatting in INSERT",
+      category: "String Formatting"
+    },
+    {
+      regex: /\.format\s*\(\s*['"\`].*UPDATE.*['"\`]/i,
+      severity: "high",
+      description: "Potential SQL injection via string formatting in UPDATE",
+      category: "String Formatting"
+    },
+    {
+      regex: /\.format\s*\(\s*['"\`].*DELETE.*['"\`]/i,
+      severity: "high",
+      description: "Potential SQL injection via string formatting in DELETE",
+      category: "String Formatting"
+    },
+    {
+      regex: /%s.*(?:SELECT|INSERT|UPDATE|DELETE)/i,
+      severity: "high",
+      description: "Potential SQL injection via Python string formatting",
+      category: "String Formatting"
     }
   ];
   
+  let linesScanned = 0;
+  let patternsMatched = 0;
+  
+  // Line-by-line deep scan
   for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const lineNumber = i + 1;
+    linesScanned++;
+    
+    // Skip empty lines and comments
+    if (line.trim() === '' || /^\s*\/\/|^\s*\/\*|^\s*\*|^\s*#/.test(line)) {
+      continue;
+    }
+    
+    // Check each pattern against this line
     for (const pattern of patterns) {
-      if (pattern.regex.test(lines[i])) {
-        // Check for parameterization or sanitization in nearby lines
+      if (pattern.regex.test(line)) {
+        patternsMatched++;
+        console.log(`    🔍 Line ${lineNumber}: Matched ${pattern.category} pattern`);
+        console.log(`       Code: ${line.trim().substring(0, 80)}${line.trim().length > 80 ? '...' : ''}`);
+        
+        // Get extended context for analysis
         const contextLines = getContextLines(lines, i, 5);
         const contextCode = contextLines.join('\n');
         
-        if (!hasSqlSanitization(contextCode)) {
-          const startLine = Math.max(0, i - 3);
-          const endLine = Math.min(lines.length - 1, i + 3);
-          const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
-          
-          // Use AI to analyze and provide targeted remediation
-          let remediation = '';
-          try {
-            const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
-              vulnerableCode,
-              filePath,
-              'sql-injection',
-              `SQL injection vulnerability detected: ${pattern.description}`
-            );
-            
-            if (aiAnalysis.isVulnerable) {
-              remediation = aiAnalysis.remediation || '';
-            }
-          } catch (error) {
-            console.error("AI analysis failed for SQL injection detection:", error);
-          }
-          
-          // Fall back to default remediation if AI analysis fails
-          if (!remediation) {
-            if (isNodeJsFile(filePath)) {
-              remediation = getNodeJsRemediation();
-            } else if (isPythonFile(filePath)) {
-              remediation = getPythonRemediation();
-            } else {
-              remediation = getGenericRemediation();
-            }
-          }
-          
-          vulnerabilities.push({
-            repositoryId: 0, // Placeholder, will be set later
-            type: "SQL Injection",
-            severity: pattern.severity as any,
-            path: filePath,
-            lineStart: startLine + 1,
-            lineEnd: endLine + 1,
-            vulnerableCode,
-            remediation,
-            description: pattern.description + ". The application constructs SQL queries using unsanitized user input, allowing attackers to manipulate query structure and potentially access, modify, or delete data.",
-            references: "OWASP: SQL Injection Prevention Cheat Sheet\nCWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')\nMITRE ATT&CK: T1190 - Exploit Public-Facing Application",
-            status: "open"
-          });
-          
-          break;
+        // Check if this is protected by sanitization
+        if (hasSqlSanitization(contextCode)) {
+          console.log(`       ✓ Protected by sanitization - safe`);
+          continue; // Skip this one, it's protected
         }
+        
+        console.log(`       ⚠️  NO SANITIZATION FOUND - vulnerability confirmed`);
+        
+        const startLine = Math.max(0, i - 3);
+        const endLine = Math.min(lines.length - 1, i + 3);
+        const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
+        
+        // Create default vulnerability
+        const defaultVulnerability = {
+          repositoryId: 0,
+          type: "SQL Injection",
+          severity: pattern.severity as any,
+          path: filePath,
+          lineStart: startLine + 1,
+          lineEnd: endLine + 1,
+          vulnerableCode,
+          remediation: '',
+          description: `${pattern.description}. The application constructs SQL queries using unsanitized user input, allowing attackers to manipulate query structure and potentially access, modify, or delete data.`,
+          references: "OWASP: SQL Injection Prevention Cheat Sheet\nCWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')\nMITRE ATT&CK: T1190 - Exploit Public-Facing Application",
+          status: "open" as const
+        };
+        
+        // Use AI for deep analysis and custom remediation
+        console.log(`       🤖 Requesting AI analysis...`);
+        try {
+          const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+            vulnerableCode,
+            filePath,
+            'sql-injection',
+            `${pattern.description}. Category: ${pattern.category}. Line ${lineNumber}. Provide specific, actionable remediation for THIS code.`
+          );
+          
+          if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+            defaultVulnerability.remediation = aiAnalysis.remediation;
+            defaultVulnerability.description = `${pattern.description}: ${aiAnalysis.explanation}`;
+            console.log(`       ✓ AI confirmed (confidence: ${Math.round(aiAnalysis.confidence * 100)}%)`);
+          } else if (aiAnalysis.remediation) {
+            defaultVulnerability.remediation = aiAnalysis.remediation;
+            console.log(`       ℹ️  AI provided remediation`);
+          } else {
+            // Fallback
+            defaultVulnerability.remediation = getLanguageSpecificRemediation(filePath, pattern.description);
+            console.log(`       ℹ️  Using fallback remediation`);
+          }
+        } catch (error) {
+          console.error(`       ✗ AI analysis failed:`, error);
+          defaultVulnerability.remediation = getLanguageSpecificRemediation(filePath, pattern.description);
+        }
+        
+        // ALWAYS report if pattern matched and no sanitization
+        vulnerabilities.push(defaultVulnerability);
+        console.log(`       📝 Vulnerability recorded\n`);
+        
+        break; // Only report once per line
       }
     }
   }
+  
+  console.log(`  ✓ Scanned ${linesScanned} lines, matched ${patternsMatched} patterns, found ${vulnerabilities.length} vulnerabilities`);
   
   return vulnerabilities;
 }
@@ -1114,4 +1254,280 @@ General principles for SQL injection prevention:
 8. Regular security testing
    - Perform static code analysis
    - Use dynamic testing tools like SQL injection scanners`;
+}
+
+/**
+ * Advanced SQL Injection Pattern Detection
+ * Detects ORM misuse, stored procedure injection, second-order SQL injection, and blind SQL injection
+ */
+async function detectAdvancedSqlInjectionPatterns(
+  content: string,
+  filePath: string,
+  codeStructure: any
+): Promise<InsertVulnerability[]> {
+  const vulnerabilities: InsertVulnerability[] = [];
+  const lines = content.split('\n');
+  
+  console.log(`  → Checking for ORM misuse patterns...`);
+  
+  // ORM Misuse Patterns (raw queries, unsafe where clauses)
+  const ormMisusePatterns = [
+    {
+      regex: /\.raw\s*\(\s*['"`].*\$\{/i,
+      type: "ORM Raw Query Injection",
+      severity: "critical",
+      description: "Unsafe use of ORM raw() method with template literals"
+    },
+    {
+      regex: /\.where\s*\(\s*['"`].*\+.*['"` ]/i,
+      type: "ORM Where Clause Injection",
+      severity: "high",
+      description: "Unsafe string concatenation in ORM where() clause"
+    },
+    {
+      regex: /\.whereRaw\s*\(\s*['"`].*\$\{/i,
+      type: "ORM WhereRaw Injection",
+      severity: "critical",
+      description: "Unsafe use of whereRaw() with template literals"
+    },
+    {
+      regex: /Sequelize\.query\s*\(\s*['"`].*\+/i,
+      type: "Sequelize Query Injection",
+      severity: "critical",
+      description: "Unsafe string concatenation in Sequelize query"
+    },
+    {
+      regex: /\.query\s*\(\s*\{\s*text:\s*['"`].*\$\{/i,
+      type: "PostgreSQL Query Injection",
+      severity: "critical",
+      description: "Unsafe template literal in pg query object"
+    },
+    {
+      regex: /Model\.(find|findOne|findAll)\s*\(\s*\{\s*where:\s*\[/i,
+      type: "ORM Array Where Clause",
+      severity: "moderate",
+      description: "Potentially unsafe array-based where clause in ORM"
+    }
+  ];
+  
+  // Stored Procedure Injection Patterns
+  const storedProcPatterns = [
+    {
+      regex: /EXEC\s+\w+\s+['"]?\s*\+/i,
+      type: "Stored Procedure Injection",
+      severity: "critical",
+      description: "Unsafe string concatenation in EXEC stored procedure call"
+    },
+    {
+      regex: /CALL\s+\w+\s*\(\s*['"]?\s*\+/i,
+      type: "Stored Procedure Injection",
+      severity: "critical",
+      description: "Unsafe string concatenation in CALL procedure"
+    },
+    {
+      regex: /EXECUTE\s+\w+\s+['"]?\s*\+/i,
+      type: "Stored Procedure Injection",
+      severity: "critical",
+      description: "Unsafe string concatenation in EXECUTE procedure"
+    }
+  ];
+  
+  // Second-Order SQL Injection (data from DB used unsafely)
+  const secondOrderPatterns = [
+    {
+      regex: /(?:results?|data|row)\[.*\]\s*\+\s*['"`]/i,
+      type: "Potential Second-Order SQL Injection",
+      severity: "high",
+      description: "Data from database potentially used unsafely in query construction"
+    }
+  ];
+  
+  // Blind SQL Injection Patterns (time-based, boolean-based)
+  const blindSqlPatterns = [
+    {
+      regex: /SLEEP\s*\(/i,
+      type: "Time-Based Blind SQL Injection Vector",
+      severity: "moderate",
+      description: "SLEEP function usage that could indicate blind SQL injection attempt"
+    },
+    {
+      regex: /BENCHMARK\s*\(/i,
+      type: "Time-Based Blind SQL Injection Vector",
+      severity: "moderate",
+      description: "BENCHMARK function usage that could enable blind SQL injection"
+    },
+    {
+      regex: /WAITFOR\s+DELAY/i,
+      type: "Time-Based Blind SQL Injection Vector",
+      severity: "moderate",
+      description: "WAITFOR DELAY usage that could enable blind SQL injection"
+    }
+  ];
+  
+  // Union-Based SQL Injection
+  const unionPatterns = [
+    {
+      regex: /UNION\s+(?:ALL\s+)?SELECT.*\+/i,
+      type: "Union-Based SQL Injection",
+      severity: "critical",
+      description: "Unsafe UNION SELECT with string concatenation"
+    }
+  ];
+  
+  // Combine all advanced patterns
+  const allAdvancedPatterns = [
+    ...ormMisusePatterns,
+    ...storedProcPatterns,
+    ...secondOrderPatterns,
+    ...blindSqlPatterns,
+    ...unionPatterns
+  ];
+  
+  // Scan each line for advanced patterns
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const lineNumber = i + 1;
+    
+    for (const pattern of allAdvancedPatterns) {
+      if (pattern.regex.test(line)) {
+        console.log(`    ⚠️  Line ${lineNumber}: ${pattern.type}`);
+        
+        // Get extended context for AI analysis
+        const contextStart = Math.max(0, i - 7);
+        const contextEnd = Math.min(lines.length - 1, i + 7);
+        const vulnerableCode = lines.slice(contextStart, contextEnd + 1).join('\n');
+        
+        // Check if this is already protected
+        if (hasSqlSanitization(vulnerableCode)) {
+          console.log(`       ℹ️  Protected by sanitization - skipping`);
+          continue;
+        }
+        
+        // Create default vulnerability
+        const defaultVulnerability = {
+          repositoryId: 0,
+          type: "SQL Injection (Advanced)",
+          severity: pattern.severity as any,
+          path: filePath,
+          lineStart: contextStart + 1,
+          lineEnd: contextEnd + 1,
+          vulnerableCode,
+          remediation: '',
+          description: `${pattern.type}: ${pattern.description}. This represents an advanced SQL injection vulnerability that may bypass basic security checks.`,
+          references: "OWASP: SQL Injection Prevention\nCWE-89: SQL Injection\nOWASP: Blind SQL Injection\nOWASP: Second Order SQL Injection",
+          status: "open" as const
+        };
+        
+        // Use AI for deep analysis and remediation
+        try {
+          const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+            vulnerableCode,
+            filePath,
+            'sql-injection',
+            `Advanced SQL injection pattern detected: ${pattern.type}. ${pattern.description}. Provide specific remediation for this exact code.`
+          );
+          
+          if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+            defaultVulnerability.remediation = aiAnalysis.remediation;
+            defaultVulnerability.description = `${pattern.type}: ${aiAnalysis.explanation}`;
+            console.log(`       ✓ AI confirmed vulnerability (confidence: ${aiAnalysis.confidence})`);
+          } else if (aiAnalysis.remediation) {
+            defaultVulnerability.remediation = aiAnalysis.remediation;
+          } else {
+            // Fallback remediation
+            defaultVulnerability.remediation = getLanguageSpecificRemediation(filePath, pattern.type);
+          }
+        } catch (error) {
+          console.error(`       ✗ AI analysis failed:`, error);
+          defaultVulnerability.remediation = getLanguageSpecificRemediation(filePath, pattern.type);
+        }
+        
+        // Always report if pattern matched and no sanitization found
+        vulnerabilities.push(defaultVulnerability);
+        break; // Only report once per line
+      }
+    }
+  }
+  
+  // Check for dynamic table/column names (very dangerous)
+  console.log(`  → Checking for dynamic table/column name injection...`);
+  const dynamicIdentifierPattern = /(?:FROM|INTO|JOIN|TABLE|UPDATE|COLUMN)\s+\$\{|(?:FROM|INTO|JOIN|TABLE|UPDATE|COLUMN)\s+['"`]\s*\+/i;
+  
+  for (let i = 0; i < lines.length; i++) {
+    if (dynamicIdentifierPattern.test(lines[i])) {
+      console.log(`    ⚠️  Line ${i + 1}: Dynamic table/column name detected`);
+      
+      const contextStart = Math.max(0, i - 5);
+      const contextEnd = Math.min(lines.length - 1, i + 5);
+      const vulnerableCode = lines.slice(contextStart, contextEnd + 1).join('\n');
+      
+      // This is especially dangerous - always report
+      vulnerabilities.push({
+        repositoryId: 0,
+        type: "SQL Injection (Dynamic Identifiers)",
+        severity: "critical" as const,
+        path: filePath,
+        lineStart: contextStart + 1,
+        lineEnd: contextEnd + 1,
+        vulnerableCode,
+        remediation: `Dynamic table or column names are extremely dangerous. Use a whitelist approach:
+
+\`\`\`javascript
+// VULNERABLE - Dynamic table name
+const table = req.query.table;
+const query = \`SELECT * FROM \${table}\`;
+
+// SECURE - Whitelist approach
+const allowedTables = ['users', 'products', 'orders'];
+const table = req.query.table;
+
+if (!allowedTables.includes(table)) {
+  throw new Error('Invalid table name');
+}
+
+const query = \`SELECT * FROM \${table}\`; // Now safe because validated
+\`\`\`
+
+Never allow user input to determine table or column names without strict validation.`,
+        description: "Critical SQL injection vulnerability using dynamic table or column names. User input appears to control database identifiers (table/column names), which cannot be protected by parameterized queries alone.",
+        references: "OWASP: SQL Injection Prevention\nCWE-89: SQL Injection\nCWE-20: Improper Input Validation",
+        status: "open" as const
+      });
+    }
+  }
+  
+  return vulnerabilities;
+}
+
+/**
+ * Get language-specific remediation for advanced patterns
+ */
+function getLanguageSpecificRemediation(filePath: string, patternType: string): string {
+  if (isNodeJsFile(filePath)) {
+    return getNodeJsRemediation();
+  } else if (isPythonFile(filePath)) {
+    return getPythonRemediation();
+  } else {
+    return getGenericRemediation();
+  }
+}
+
+/**
+ * Get severity breakdown for logging
+ */
+function getSeverityBreakdown(vulnerabilities: InsertVulnerability[]): string {
+  const counts = {
+    critical: 0,
+    high: 0,
+    moderate: 0,
+    low: 0
+  };
+  
+  for (const vuln of vulnerabilities) {
+    if (vuln.severity in counts) {
+      counts[vuln.severity as keyof typeof counts]++;
+    }
+  }
+  
+  return `Critical: ${counts.critical}, High: ${counts.high}, Moderate: ${counts.moderate}, Low: ${counts.low}`;
 }

@@ -20,14 +20,18 @@ export const CsrfDetectionAgent: AnalysisAgent = {
     
     // Skip files that are unlikely to contain CSRF issues
     if (!isRelevantFile(filePath, content)) {
+      console.log(`CSRF Agent: Skipping ${filePath} - not relevant`);
       return vulnerabilities;
     }
+    
+    console.log(`CSRF Agent: Analyzing ${filePath}`);
     
     // Get all lines of the file
     const lines = content.split('\n');
     
     // Check for CSRF issues in the code
     const csrfIssues = detectCsrfIssues(lines, filePath, content);
+    console.log(`CSRF Agent: Found ${csrfIssues.length} potential CSRF issues in ${filePath}`);
     
     for (const issue of csrfIssues) {
       const lineIndex = issue.lineIndex;
@@ -37,8 +41,25 @@ export const CsrfDetectionAgent: AnalysisAgent = {
       const contextLines = getContextLines(lines, lineIndex, 5);
       const vulnerableCode = contextLines.join('\n');
       
+      console.log(`CSRF Agent: Found potential ${issue.type} CSRF vulnerability at line ${lineNumber} in ${filePath}`);
+      
+      // Default vulnerability that will be reported
+      const defaultVulnerability = {
+        repositoryId: 0, // Will be set by the caller
+        type: 'Cross-Site Request Forgery (CSRF)',
+        severity: 'high' as const,
+        path: filePath,
+        lineStart: Math.max(1, lineNumber - 5),
+        lineEnd: Math.min(lines.length, lineNumber + 5),
+        vulnerableCode,
+        remediation: getCsrfRemediation(filePath),
+        description: `${issue.type} without CSRF protection detected at line ${lineNumber}. This endpoint modifies server state but lacks protection against Cross-Site Request Forgery attacks. Attackers could trick authenticated users into performing unintended actions by crafting malicious requests. Implement CSRF tokens, SameSite cookies, or custom header validation to protect this endpoint.`,
+        references: 'OWASP: Cross-Site Request Forgery Prevention Cheat Sheet\nCWE-352: Cross-Site Request Forgery (CSRF)\nMITRE ATT&CK: T1539 - Steal Web Session Cookie\nOWASP Top 10: A01:2021 - Broken Access Control',
+        status: 'open' as const
+      };
+      
       try {
-        // Use AI to validate the vulnerability
+        // Use AI to enhance the vulnerability report
         const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
           vulnerableCode,
           filePath,
@@ -46,41 +67,20 @@ export const CsrfDetectionAgent: AnalysisAgent = {
           `Checking for ${issue.type} CSRF vulnerability where state-changing operations lack proper request origin validation`
         );
         
-        if (aiAnalysis.isVulnerable) {
-          vulnerabilities.push({
-            repositoryId: 0, // Will be set by the caller
-            type: 'Cross-Site Request Forgery (CSRF)',
-            severity: 'high',
-            path: filePath,
-            lineStart: Math.max(1, lineNumber - 5),
-            lineEnd: Math.min(lines.length, lineNumber + 5),
-            vulnerableCode,
-            remediation: aiAnalysis.remediation || getCsrfRemediation(filePath),
-            description: `${issue.type} CSRF vulnerability detected. ${aiAnalysis.explanation}`,
-            references: 'https://owasp.org/www-community/attacks/csrf',
-            status: 'open'
-          });
+        // Use AI analysis to enhance the vulnerability report if available
+        if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+          defaultVulnerability.remediation = aiAnalysis.remediation;
+          defaultVulnerability.description = `${issue.type} CSRF vulnerability detected. ${aiAnalysis.explanation}`;
         }
       } catch (error) {
         console.error(`Error analyzing CSRF with AI for ${filePath}:`, error);
-        
-        // Fallback to pattern-based detection if AI analysis fails
-        vulnerabilities.push({
-          repositoryId: 0, // Will be set by the caller
-          type: 'Cross-Site Request Forgery (CSRF)',
-          severity: 'high',
-          path: filePath,
-          lineStart: Math.max(1, lineNumber - 5),
-          lineEnd: Math.min(lines.length, lineNumber + 5),
-          vulnerableCode,
-          remediation: getCsrfRemediation(filePath),
-          description: `Potential ${issue.type} CSRF vulnerability detected. State-changing operations should implement proper request origin validation using CSRF tokens, SameSite cookies, or custom headers.`,
-          references: 'https://owasp.org/www-community/attacks/csrf',
-          status: 'open'
-        });
       }
+      
+      // Always report the vulnerability if pattern matches
+      vulnerabilities.push(defaultVulnerability);
     }
     
+    console.log(`CSRF Agent: Total ${vulnerabilities.length} vulnerabilities found in ${filePath}`);
     return vulnerabilities;
   }
 };
@@ -110,33 +110,32 @@ function isRelevantFile(filePath: string, content: string): boolean {
  */
 function hasWebRoutesOrControllers(content: string): boolean {
   const webPatterns = [
-    // Express.js routes
-    /\b(app|router)\.(get|post|put|delete|patch)\s*\(/i,
+    // Express.js/Node.js routes - must have route path
+    /\b(app|router)\.(get|post|put|delete|patch|all)\s*\(\s*['"]/i,
     
-    // Controller classes/functions
-    /\b(controller|controller\s+class|\s+controller\s*{|function\s+.*controller)/i,
+    // Fastify routes
+    /\bfastify\.(get|post|put|delete|patch)\s*\(\s*['"]/i,
     
-    // Route definitions
-    /\b(route|routes|@Route|@RequestMapping|@PostMapping|@PutMapping|@DeleteMapping)/i,
+    // Controller decorators (NestJS, Spring, etc.)
+    /@(Controller|RestController|RequestMapping|GetMapping|PostMapping|PutMapping|DeleteMapping|PatchMapping)\s*\(/i,
     
-    // HTTP methods
-    /\b(post|put|delete|patch)\s*\(/i,
-    /\.(post|put|delete|patch)\s*\(/i,
+    // Flask/Python routes
+    /@(app|bp|blueprint)\.(route|get|post|put|delete|patch)\s*\(/i,
     
-    // Form handling
-    /\b(form|submit|action=)/i,
+    // FastAPI routes
+    /@router\.(get|post|put|delete|patch)\s*\(/i,
     
-    // State changing operations
-    /\b(save|update|create|delete|remove|edit)\b/i,
+    // Django class-based views
+    /class\s+\w+.*\(.*View\)/i,
     
-    // Request/Response handling
-    /\b(request|response|req|res)\b/i,
+    // Ruby on Rails controllers
+    /class\s+\w+Controller\s*<\s*ApplicationController/i,
     
-    // AJAX calls
-    /\b(fetch|ajax|axios|xhr)\b/i,
+    // PHP routes (Laravel, Symfony)
+    /Route::(get|post|put|delete|patch)\s*\(/i,
     
-    // Authentication
-    /\b(auth|login|logout|register|signup)\b/i
+    // Form submissions with method
+    /<form\s+[^>]*method\s*=\s*["'](post|put|delete|patch)/i
   ];
   
   return webPatterns.some(pattern => pattern.test(content));
@@ -214,29 +213,20 @@ function detectCsrfIssues(lines: string[], filePath: string, content: string): A
   if (!hasProtection) {
     // Look for state-changing operations
     const stateChangingPatterns = [
-      // Express.js routes with state-changing methods
-      /\b(app|router)\.(post|put|delete|patch)\s*\(['"]([^'"]+)['"]/i,
+      // Express.js/Node.js routes with state-changing methods (must have route path)
+      /\b(app|router)\.(post|put|delete|patch)\s*\(\s*['"]([^'"]+)['"]/i,
       
-      // HTTP request methods that change state
-      /\b(fetch|ajax|axios|http)\s*\([^)]*method\s*:\s*['"]*(POST|PUT|DELETE|PATCH)/i,
-      /\b(fetch|ajax|axios|http)\s*\([^)]*['"]*(POST|PUT|DELETE|PATCH)/i,
+      // Fastify routes
+      /\bfastify\.(post|put|delete|patch)\s*\(\s*['"]([^'"]+)['"]/i,
+      
+      // NestJS decorators
+      /@(Post|Put|Delete|Patch)\s*\(\s*['"]/i,
+      
+      // Flask/Python routes with state-changing methods
+      /@(app|bp|router)\.(post|put|delete|patch)\s*\(\s*['"]/i,
       
       // Form submissions
-      /<form\s+[^>]*method\s*=\s*["']*(post|put|delete|patch)/i,
-      /<form\s+[^>]*action\s*=\s*["']*/i,
-      
-      // State changing operations
-      /\b(save|update|create|delete|remove|edit)\s*\(/i,
-      
-      // Authentication endpoints
-      /\b(login|logout|register|signup|changePassword)\s*\(/i,
-      
-      // Database modifications
-      /\b(insert|update|delete)\s+into\b/i,
-      /\.(insert|update|delete)\s*\(/i,
-      
-      // Transaction operations
-      /\b(transaction|commit|rollback)\b/i
+      /<form\s+[^>]*method\s*=\s*["'](post|put|delete|patch)/i
     ];
     
     for (let i = 0; i < lines.length; i++) {
@@ -247,10 +237,23 @@ function detectCsrfIssues(lines: string[], filePath: string, content: string): A
         continue;
       }
       
+      // Check EACH pattern and report specific type
       for (const pattern of stateChangingPatterns) {
         if (pattern.test(line)) {
-          csrfIssues.push({ lineIndex: i, type: 'State-Changing Operation' });
-          break;
+          // Determine specific operation type for better reporting
+          let operationType = 'State-Changing Operation';
+          if (/\.post\s*\(/i.test(line)) operationType = 'POST Endpoint';
+          else if (/\.put\s*\(/i.test(line)) operationType = 'PUT Endpoint';
+          else if (/\.delete\s*\(/i.test(line)) operationType = 'DELETE Endpoint';
+          else if (/\.patch\s*\(/i.test(line)) operationType = 'PATCH Endpoint';
+          else if (/@Post/i.test(line)) operationType = 'POST Decorator';
+          else if (/@Put/i.test(line)) operationType = 'PUT Decorator';
+          else if (/@Delete/i.test(line)) operationType = 'DELETE Decorator';
+          else if (/@Patch/i.test(line)) operationType = 'PATCH Decorator';
+          else if (/<form/i.test(line)) operationType = 'Form Submission';
+          
+          csrfIssues.push({ lineIndex: i, type: operationType });
+          break; // Only report once per line
         }
       }
     }

@@ -1,390 +1,336 @@
-# SecureScout: AI-Powered Security Analysis Platform
+# 🛡️ CodeSecuritySage
 
-<div align="center">
-  <img src="./public/favicon.svg" alt="SecureScout Logo" width="120" height="120" />
-  
-  <h3>AI-Powered Security Analysis for Software Repositories</h3>
-</div>
+> AI-powered security vulnerability scanner that analyzes GitHub repositories for security flaws using Claude AI and specialized security agents.
 
-SecureScout is a comprehensive security analysis platform that provides AI-powered vulnerability detection and intelligent remediation for software repositories. The platform combines advanced security agents with machine learning to identify vulnerabilities, simulate attacks in a controlled environment, and provide detailed remediation recommendations.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+[![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)](https://reactjs.org/)
+[![Claude AI](https://img.shields.io/badge/Claude-AI-orange)](https://www.anthropic.com/)
 
-## System Overview
+## ✨ Features
 
-![Architecture Diagram](./docs/images/architecture-diagram.svg)
+### 🤖 AI-Powered Analysis
+- **Claude 3.5 Sonnet Integration**: Advanced AI for comprehensive security audits
+- **OpenAI GPT-4 Fallback**: Automatic fallback support
+- **Intelligent Detection**: Finds subtle vulnerabilities pattern matching misses
 
-## Table of Contents
+### 🔍 Comprehensive Security Coverage
+Detects **27+ vulnerability types** including:
+- SQL & NoSQL Injection
+- XSS (Cross-Site Scripting)
+- CSRF (Cross-Site Request Forgery)
+- Command Injection
+- Path Traversal
+- SSRF (Server-Side Request Forgery)
+- JWT Security Issues
+- API Rate Limiting Problems
+- DoS (Denial of Service)
+- Template Injection (SSTI)
+- XXE (XML External Entity)
+- Insecure Deserialization
+- LDAP Injection
+- GraphQL Vulnerabilities
+- Web Cache Poisoning
+- HTTP Request Smuggling
+- Host Header Injection
+- DNS Security Issues
+- Subdomain Takeover
+- Prototype Pollution
+- And more...
 
-- [Features](#features)
-- [Architecture](#architecture)
-- [Technology Stack](#technology-stack)
-- [Security Agents](#security-agents)
-- [Setup and Installation](#setup-and-installation)
-- [Usage](#usage)
-- [API Reference](#api-reference)
-- [Workflow](#workflow)
-- [Contributing](#contributing)
-- [License](#license)
+### ⚡ Performance & Architecture
+- **Real-Time Discovery**: Vulnerabilities appear instantly as files are analyzed
+- **Optimized API Usage**: 95% reduction in AI API calls
+- **Smart Queueing**: AI client pool with rate limit management
+- **Dual Detection**: AI + pattern-based for maximum coverage
+- **Parallel Processing**: Up to 3 concurrent AI analyses
 
-## Features
+### 📊 Beautiful Dashboard
+- Interactive vulnerability explorer
+- Real-time analysis progress
+- Detailed code snippets with line numbers
+- AI-generated remediation code
+- Severity filtering and search
+- Status tracking (open/in-progress/fixed)
 
-- **AI-Powered Vulnerability Detection**: Uses OpenAI's powerful language models to analyze code and identify potential security issues.
-- **Multi-Agent Security Analysis**: Leverages specialized security agents to detect different types of vulnerabilities.
-- **Sandbox Deployment**: Automatically deploys repositories in an isolated environment for safe testing.
-- **Attack Simulation**: Conducts controlled attack simulations against detected vulnerabilities.
-- **Intelligent Remediation**: Provides AI-generated code fixes specific to the vulnerable code found.
-- **Visualization Dashboard**: Displays comprehensive security metrics and vulnerability reports.
-- **GitHub Integration**: Seamlessly analyzes public GitHub repositories.
+## 🏗️ Architecture
 
-## Architecture
+```
+┌─────────────────────────────────────────────────────┐
+│                   Frontend (React)                   │
+│  ┌────────────┐  ┌──────────┐  ┌────────────────┐  │
+│  │ Dashboard  │  │ Analysis │  │ Vulnerabilities│  │
+│  └────────────┘  └──────────┘  └────────────────┘  │
+└─────────────────────────────────────────────────────┘
+                         ↓
+┌─────────────────────────────────────────────────────┐
+│              Backend API (Express)                   │
+│  ┌──────────────────────────────────────────────┐  │
+│  │        GitHub MCP Integration                │  │
+│  │  (Fetch repos, files, security alerts)       │  │
+│  └──────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────┘
+                         ↓
+┌─────────────────────────────────────────────────────┐
+│           Optimized Analyzer                         │
+│  ┌──────────────┐        ┌─────────────────────┐   │
+│  │  AI Client   │        │  20+ Pattern-Based  │   │
+│  │     Pool     │────────│  Security Agents    │   │
+│  │ (Rate Limit) │        │  (Parallel)         │   │
+│  └──────────────┘        └─────────────────────┘   │
+└─────────────────────────────────────────────────────┘
+                         ↓
+┌─────────────────────────────────────────────────────┐
+│         Claude 3.5 Sonnet / GPT-4                   │
+│  Comprehensive security audit for ALL 27 types      │
+└─────────────────────────────────────────────────────┘
+```
 
-SecureScout follows a modern web application architecture with a clear separation of concerns:
-
-### Frontend
-- React.js-based single-page application
-- TanStack Query for data fetching
-- Tailwind CSS with Shadcn UI components
-- Framer Motion for animations
-- Wouter for routing
-
-### Backend
-- Express.js API server
-- Drizzle ORM with PostgreSQL
-- Multi-agent system for security analysis
-- OpenAI API integration for AI-powered analysis
-
-### Database
-- PostgreSQL for persistent storage
-- Schema includes tables for users, repositories, vulnerabilities, and sandbox deployments
-
-## Technology Stack
-
-### Frontend
-- **React**: UI component library
-- **TypeScript**: Type-safe JavaScript
-- **Tailwind CSS**: Utility-first CSS framework
-- **Shadcn UI**: Component library
-- **Framer Motion**: Animation library
-- **TanStack Query**: Data fetching and caching
-- **Recharts**: Data visualization
-- **Wouter**: Routing
-
-### Backend
-- **Express.js**: Web server framework
-- **TypeScript**: Type-safe JavaScript
-- **Drizzle ORM**: Database ORM
-- **PostgreSQL**: Relational database
-- **OpenAI API**: AI-powered code analysis
-- **Zod**: Schema validation
-
-## Security Agents
-
-SecureScout employs a multi-agent system to identify various security vulnerabilities:
-
-![Security Agents Diagram](./docs/images/security-agents.svg)
-
-1. **SQL Injection Agent**: Detects SQL injection vulnerabilities
-2. **XSS Detection Agent**: Identifies cross-site scripting vulnerabilities
-3. **CSRF Detection Agent**: Analyzes cross-site request forgery vulnerabilities
-4. **Command Injection Agent**: Finds command injection vulnerabilities
-5. **Path Traversal Agent**: Detects directory traversal issues
-6. **XXE Detection Agent**: Identifies XML external entity vulnerabilities
-7. **JWT Security Agent**: Analyzes JSON Web Token security issues
-8. **DoS Protection Agent**: Checks for denial of service vulnerabilities
-9. **SSRF Detection Agent**: Identifies server-side request forgery issues
-10. **Host Header Injection Agent**: Detects host header injection vulnerabilities
-11. **API Rate Limit Agent**: Identifies missing rate limiting on APIs
-12. **NoSQL Injection Agent**: Analyzes NoSQL injection vulnerabilities
-13. **LDAP Injection Agent**: Detects LDAP injection vulnerabilities
-14. **Template Injection Agent**: Identifies template injection issues
-15. **GraphQL Vulnerability Agent**: Analyzes GraphQL security vulnerabilities
-16. **DNS Security Agent**: Detects DNS security issues
-17. **Subdomain Takeover Agent**: Identifies potential subdomain takeover vulnerabilities
-18. **Web Cache Poisoning Agent**: Detects web cache poisoning issues
-19. **HTTP Request Smuggling Agent**: Analyzes request smuggling vulnerabilities
-20. **Prototype Pollution Agent**: Identifies JavaScript prototype pollution issues
-21. **Insecure Deserialization Agent**: Detects deserialization vulnerabilities
-
-## Setup and Installation
+## 🚀 Quick Start
 
 ### Prerequisites
 
-- Node.js 18+ and NPM
-- OpenAI API key
-- PostgreSQL database (optional - for persistent storage)
+- **Node.js** 18+ 
+- **Docker** (for GitHub MCP server)
+- **Claude API Key** (recommended) or OpenAI API Key
+- **GitHub Personal Access Token**
 
-### Local Installation
+### Installation
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/yourusername/securescout.git
-   cd securescout
-   ```
+1. **Clone the repository**
+```bash
+git clone https://github.com/athrvaarora/Hacknight.git
+cd Hacknight
+```
 
-2. **Install dependencies:**
+2. **Install dependencies**
    ```bash
    npm install
    ```
 
-3. **Set up environment variables:**
-   
-   Copy the example environment file:
+3. **Set up environment variables**
    ```bash
-   cp .env.example .env
-   ```
-   
-   Edit `.env` and update the following variables:
-   
-   - **OPENAI_API_KEY** (required): Your OpenAI API key
-     - Get it from: https://platform.openai.com/api-keys
-     - Required for AI-powered vulnerability detection
-   
-   - **GITHUB_API_KEY** (optional): Your GitHub personal access token
-     - Get it from: https://github.com/settings/tokens
-     - Only required for analyzing private repositories
-   
-   - **DATABASE_URL** (optional): Your PostgreSQL connection string
-     - Format: `postgresql://username:password@localhost:5432/securescout`
-     - By default, the app uses in-memory storage (data is lost on restart)
-     - Only needed if you want persistent storage
+cp .env.example .env
+```
 
-4. **Set up the database (optional):**
-   
-   If you want persistent storage, set up PostgreSQL:
-   
-   a. Create a PostgreSQL database:
-   ```bash
-   createdb securescout
-   ```
-   
-   b. Add the DATABASE_URL to your `.env` file
-   
-   c. Initialize the schema:
-   ```bash
-   npm run db:push
-   ```
-   
-   **Note:** You can skip this step for quick testing. The app will use in-memory storage by default.
+Edit `.env` and add your keys:
+```env
+# AI Provider (Claude recommended for better rate limits)
+ANTHROPIC_API_KEY=sk-ant-api03-your-key-here
+# OPENAI_API_KEY=sk-proj-your-key-here  # Optional fallback
 
-5. **Start the development server:**
+# GitHub Personal Access Token
+GITHUB_PAT=ghp_your-token-here
+```
+
+4. **Start the development server**
    ```bash
    npm run dev
    ```
 
-6. **Access the application:**
-   
-   Open your browser and navigate to `http://localhost:5000`
+5. **Open the application**
+```
+http://localhost:3000
+```
 
-## Usage
+## 🔑 Getting API Keys
 
-### Analyzing a Repository
+### Claude API Key (Recommended ⭐)
+1. Visit [console.anthropic.com](https://console.anthropic.com/)
+2. Sign up or log in
+3. Navigate to API Keys
+4. Create a new key
+5. Add to `.env` as `ANTHROPIC_API_KEY`
 
-1. Navigate to the home page and click "Get Started"
-2. Enter a public GitHub repository URL in the format `https://github.com/owner/repository`
-3. Submit the repository for analysis
-4. View the analysis results on the dashboard
+**Why Claude?**
+- ✅ Better rate limits (50 RPM vs 3 RPM on OpenAI free tier)
+- ✅ Larger context window (200K tokens)
+- ✅ Superior code understanding
+- ✅ More reliable for security analysis
 
-### Understanding the Dashboard
+### GitHub Personal Access Token
+1. Visit [github.com/settings/tokens](https://github.com/settings/tokens)
+2. Generate new token (classic)
+3. Select scopes: `repo`, `read:org`, `read:user`
+4. Add to `.env` as `GITHUB_PAT`
 
-The dashboard provides comprehensive information about the security posture of the analyzed repository:
+## 📖 Usage
 
-![Dashboard Example](./docs/images/vulnerability-dashboard.svg)
+### 1. Submit a Repository
+- Enter a GitHub repository URL (e.g., `https://github.com/owner/repo`)
+- Click **"Analyze Repository"**
 
-- **Overview**: Summary of vulnerabilities by severity and type
-- **Vulnerabilities**: Detailed list of all discovered vulnerabilities
-- **Sandbox**: Access to the deployed application in a sandbox environment
-- **Attack Simulations**: Results of attack simulations against detected vulnerabilities
-- **Remediation**: AI-generated recommendations to fix security issues
+### 2. Watch Real-Time Analysis
+- Navigate to the **Overview** tab to see progress
+- Vulnerabilities appear **instantly** as they're discovered
+- Live count updates every 2 seconds
 
-### Vulnerability Management
+### 3. Review Vulnerabilities
+- Click on **Vulnerabilities** tab
+- Filter by severity (Critical/High/Moderate/Low)
+- Search by file path or vulnerability type
+- Expand cards to see:
+  - Detailed description
+  - Vulnerable code snippet with line numbers
+  - AI-generated secure remediation code
+  - OWASP/CWE references
 
-For each detected vulnerability, you can:
+### 4. Track Progress
+- Update vulnerability status: Open → In Progress → Fixed
+- Filter by status to prioritize work
+- Export findings (coming soon)
 
-1. View detailed information about the vulnerability
-2. See the vulnerable code snippet with highlighting
-3. Access AI-generated remediation recommendations
-4. Run attack simulations to validate the vulnerability
-5. Track the status (open, in-progress, fixed)
+## 🛠️ Technology Stack
 
-## API Reference
+### Backend
+- **Express.js** - REST API server
+- **TypeScript** - Type-safe development
+- **MCP SDK** - GitHub Model Context Protocol integration
+- **Axios** - HTTP client for AI APIs
+- **In-Memory Storage** - Fast vulnerability storage
 
-SecureScout provides a RESTful API for integrating with other systems:
+### Frontend
+- **React 18** - Modern UI framework
+- **TypeScript** - Type safety throughout
+- **Tailwind CSS** - Utility-first styling
+- **Framer Motion** - Smooth animations
+- **React Query** - Data fetching and caching
+- **Wouter** - Lightweight routing
+- **Lucide React** - Beautiful icons
 
-### Repositories
+### AI & Security
+- **Claude 3.5 Sonnet** - Primary AI model (Anthropic)
+- **GPT-4o** - Fallback AI model (OpenAI)
+- **AI Client Pool** - Rate limit management with queueing
+- **20+ Security Agents** - Specialized vulnerability detectors
+- **Pattern Matching** - Regex-based detection
+- **Dual-Phase Analysis** - AI + patterns for maximum coverage
 
-- `GET /api/repositories`: Get all analyzed repositories
-- `GET /api/repositories/:id`: Get a specific repository by ID
-- `POST /api/repositories`: Submit a new repository for analysis
+## 🎯 How It Works
 
-### Vulnerabilities
+### Optimized Analysis Pipeline
 
-- `GET /api/repositories/:id/vulnerabilities`: Get all vulnerabilities for a repository
-- `PATCH /api/vulnerabilities/:id`: Update vulnerability status
-- `GET /api/stats/vulnerabilities`: Get vulnerability statistics
+```
+1. Repository Submission
+   ↓
+2. GitHub MCP Connection (Docker)
+   ↓
+3. Fetch Repository File Tree
+   ↓
+4. Filter Analyzable Files (.js, .ts, .py, .java, etc.)
+   ↓
+5. For Each File (Sequential):
+   ├─ PHASE 1: AI Analysis (ONE comprehensive call)
+   │  └─ Claude checks ALL 27 vulnerability types at once
+   │     (95% more efficient than 20 separate calls!)
+   ├─ PHASE 2: Pattern Analysis (Parallel)
+   │  └─ 20 specialized agents run simultaneously
+   ├─ Deduplication (remove overlaps)
+   ├─ SAVE TO DATABASE IMMEDIATELY ✨
+   └─ UI updates in real-time!
+   ↓
+6. Analysis Complete
+   └─ Dashboard shows all findings
+```
 
-### Sandbox
+### Key Innovation: Single-Pass AI Analysis
 
-- `GET /api/repositories/:id/sandbox`: Get sandbox deployment for a repository
-- `POST /api/repositories/:id/sandbox`: Create sandbox deployment
-- `POST /api/sandbox/:sandboxId/attack/:vulnerabilityId`: Simulate attack on a vulnerability
+**Old Approach (Naive):**
+```
+For each file:
+  - Call AI 20 times (once per vulnerability type)
+  - 10 files × 20 calls = 200 API requests
+  - Result: Rate limits, slow, expensive
+```
 
-## Workflow
+**Our Approach (Optimized):**
+```
+For each file:
+  - Call AI ONCE with ALL 27 vulnerability types
+  - Pattern agents run in parallel (no AI cost)
+  - 10 files × 1 call = 10 API requests
+  - Result: 95% reduction, fast, reliable! ✨
+```
 
-SecureScout follows a four-step workflow for comprehensive security analysis:
+## 📊 Performance Metrics
 
-![Security Workflow](./docs/images/security-workflow.svg)
+| Metric | Value |
+|--------|-------|
+| **API Call Reduction** | 95% fewer calls |
+| **Analysis Speed** | 2-5 minutes (medium repo) |
+| **Real-Time Updates** | 2-second polling |
+| **Concurrent AI Requests** | Max 3 simultaneous |
+| **Pattern Agent Speed** | Milliseconds per file |
+| **Vulnerability Types** | 27+ detectable |
 
-1. **Repository Analysis**:
-   - Clone GitHub repository
-   - Parse and analyze codebase structure
-   - Prepare for security scanning
+## 🔧 Configuration
 
-2. **Sandbox Deployment**:
-   - Deploy application in isolated environment
-   - Set up necessary dependencies
-   - Configure for testing
+### AI Client Pool Settings
 
-3. **Vulnerability Detection**:
-   - Run multiple specialized security agents
-   - Use AI to analyze code patterns
-   - Identify potential security issues
-   - Classify by severity and type
+Edit `server/services/security_agents/ai-client-pool.ts`:
 
-4. **Attack Simulation & Reporting**:
-   - Conduct controlled attacks against vulnerabilities
-   - Generate proof-of-concept exploits
-   - Document attack vectors
-   - Provide detailed remediation guidance
+```typescript
+// Current settings (good for Claude Tier 1+)
+export const aiClientPool = new AIClientPool(
+  3,      // maxConcurrent: 3 AI calls at once
+  1500    // minDelayMs: 1.5 seconds between calls
+);
 
-## Contributing
+// For OpenAI free tier:
+export const aiClientPool = new AIClientPool(1, 3000);
 
-We welcome contributions to SecureScout! Please follow these steps:
+// For Claude Tier 2+:
+export const aiClientPool = new AIClientPool(5, 1000);
+```
 
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/my-new-feature`
-3. Commit your changes: `git commit -am 'Add some feature'`
-4. Push to the branch: `git push origin feature/my-new-feature`
-5. Submit a pull request
+## 🤝 Contributing
 
-## License
+Contributions are welcome! Please feel free to submit a Pull Request.
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+### Development Setup
+
+```bash
+# Install dependencies
+npm install
+
+# Run in development mode
+npm run dev
+
+# Build for production
+npm run build
+
+# Start production server
+npm start
+```
+
+## 📄 License
+
+MIT License - see [LICENSE](LICENSE) file for details
+
+## 🙏 Acknowledgments
+
+- **Anthropic** - Claude 3.5 Sonnet AI
+- **GitHub** - MCP (Model Context Protocol) for repo integration
+- **OWASP** - Security vulnerability standards and classifications
+- **CWE** - Common Weakness Enumeration database
+- **React & TypeScript** - Amazing developer communities
+
+## 🔒 Security Notice
+
+⚠️ **Important**: This tool is for educational and authorized security testing purposes only. Always get permission before scanning repositories you don't own.
+
+## 📞 Support
+
+- **Issues**: [GitHub Issues](https://github.com/athrvaarora/Hacknight/issues)
+- **Documentation**: See `/docs` folder (coming soon)
+- **Email**: Contact through GitHub profile
 
 ---
 
-## Security Agents Implementation Details
+<div align="center">
 
-### SQL Injection Agent
+**Built with ❤️ using Claude AI**
 
-The SQL Injection Agent scans for potentially vulnerable database queries in the codebase. It looks for:
+[⭐ Star this repo](https://github.com/athrvaarora/Hacknight) | [🐛 Report Bug](https://github.com/athrvaarora/Hacknight/issues) | [💡 Request Feature](https://github.com/athrvaarora/Hacknight/issues)
 
-- Unsanitized user input in SQL queries
-- String concatenation in query construction
-- Missing prepared statements
-- Insufficient parameter validation
-
-![SQL Injection Example](./docs/images/code-vulnerability-example.svg)
-
-Implementation:
-```typescript
-export const SqlInjectionAgent = {
-  name: "SQL Injection Detection",
-  description: "Detects potential SQL injection vulnerabilities in code",
-  analyzeFile: async (filePath: string, content: string): Promise<InsertVulnerability[]> => {
-    // Analysis logic...
-  }
-};
-```
-
-### XSS Detection Agent
-
-The XSS Detection Agent identifies cross-site scripting vulnerabilities by analyzing:
-
-- HTML generation from user input
-- Insecure rendering in templates
-- Missing output encoding
-- Dangerous DOM manipulation patterns
-
-Implementation:
-```typescript
-export const XssDetectionAgent = {
-  name: "Cross-Site Scripting Detection",
-  description: "Detects potential XSS vulnerabilities in code",
-  analyzeFile: async (filePath: string, content: string): Promise<InsertVulnerability[]> => {
-    // Analysis logic...
-  }
-};
-```
-
-### DoS Protection Agent
-
-The DoS Protection Agent analyzes the codebase for patterns that could lead to denial of service vulnerabilities:
-
-- Missing request rate limiting
-- Inefficient algorithm implementations
-- Unbounded resource allocation
-- Unchecked recursive functions
-- Vulnerable regular expressions (ReDoS)
-
-Implementation:
-```typescript
-export const DosProtectionAgent = {
-  name: "Denial of Service Protection",
-  description: "Detects potential DoS vulnerabilities in code",
-  analyzeFile: async (filePath: string, content: string): Promise<InsertVulnerability[]> => {
-    // Analysis logic...
-  }
-};
-```
-
----
-
-## Project Structure
-
-```
-securescout/
-├── client/             # Frontend code
-│   ├── src/
-│   │   ├── components/ # React components
-│   │   ├── hooks/      # Custom React hooks
-│   │   ├── lib/        # Utility functions
-│   │   ├── pages/      # Page components
-│   │   ├── App.tsx     # Main application component
-│   │   └── main.tsx    # Entry point
-│   └── index.html      # HTML template
-├── server/             # Backend code
-│   ├── services/       # Service modules
-│   │   ├── ai-analyzer.ts    # AI integration
-│   │   ├── github.ts         # GitHub integration
-│   │   ├── sandbox.ts        # Sandbox deployment
-│   │   └── security_agents/  # Security agents
-│   ├── index.ts        # Server entry point
-│   ├── routes.ts       # API routes
-│   └── storage.ts      # Data storage interface
-├── shared/             # Shared code
-│   └── schema.ts       # Database schema
-├── public/             # Static files
-│   ├── favicon.ico     # Favicon
-│   └── favicon.svg     # SVG favicon
-├── drizzle.config.ts   # Drizzle ORM configuration
-├── package.json        # Project dependencies
-└── README.md           # Project documentation
-```
-
-## Roadmap
-
-Future enhancements planned for SecureScout:
-
-1. **Integration with CI/CD pipelines** for automated security scanning
-2. **Expanded language support** beyond JavaScript/TypeScript
-3. **Custom security policy enforcement** based on organization requirements
-4. **Team collaboration features** for security reviews
-5. **Compliance reporting** for regulatory requirements (GDPR, HIPAA, etc.)
-6. **Machine learning model training** on organization-specific vulnerabilities
-7. **Real-time monitoring** of deployed applications
-8. **Supply chain security analysis** for dependencies
-9. **Binary analysis capabilities** for compiled code
-10. **Mobile application security scanning**
-
----
-
-Created with ❤️ by the SecureScout team
+</div>

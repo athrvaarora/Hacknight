@@ -26,8 +26,11 @@ export const DoSProtectionAgent: AnalysisAgent = {
     
     // Skip files that aren't relevant to DoS analysis
     if (!isRelevantForDoSAnalysis(filePath, content)) {
+      console.log(`DoS Protection Agent: Skipping ${filePath} - not relevant`);
       return vulnerabilities;
     }
+    
+    console.log(`DoS Protection Agent: Analyzing ${filePath}`);
     
     const lines = content.split('\n');
     
@@ -51,6 +54,7 @@ export const DoSProtectionAgent: AnalysisAgent = {
       });
     }
     
+    console.log(`DoS Protection Agent: Found ${vulnerabilities.length} vulnerabilities in ${filePath}`);
     return vulnerabilities;
   }
 };

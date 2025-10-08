@@ -1,16 +1,19 @@
 import { InsertVulnerability } from "@shared/schema";
 import { AnalysisAgent } from '../github';
+import { aiAnalyzer } from '../ai-analyzer';
 
 /**
  * TemplateInjectionAgent
- * Detects template injection vulnerabilities
+ * Detects template injection vulnerabilities with AI-enhanced analysis
  */
 export const TemplateInjectionAgent: AnalysisAgent = {
   name: "TemplateInjectionAgent",
-  description: "Detects template injection vulnerabilities",
+  description: "Detects template injection vulnerabilities with AI-enhanced analysis",
   analyzeFile: async (filePath: string, content: string) => {
     const vulnerabilities: InsertVulnerability[] = [];
     const lines = content.split('\n');
+    
+    console.log(`Template Injection Agent: Analyzing ${filePath}`);
     
     // Check for use of template engines
     const templateEngines = [
@@ -114,10 +117,13 @@ Additional security measures:
 4. Apply input validation with allowlists for accepted input patterns
 5. Use safe template context that prevents accessing dangerous methods/properties`;
           
-          vulnerabilities.push({
+          console.log(`Template Injection Agent: Found vulnerability at line ${i + 1} in ${filePath}`);
+          
+          // Default vulnerability that will be reported
+          const defaultVulnerability = {
             repositoryId: 0, // Placeholder, will be set later
             type: "Template Injection",
-            severity: "critical",
+            severity: "critical" as const,
             path: filePath,
             lineStart: startLine + 1,
             lineEnd: endLine + 1,
@@ -125,14 +131,36 @@ Additional security measures:
             remediation,
             description: "Template injection vulnerability detected. The application incorporates user-controlled input directly into templates that are then compiled and rendered, potentially allowing attackers to execute arbitrary code on the server.",
             references: "OWASP: Server-Side Template Injection\nCWE-94: Improper Control of Generation of Code ('Code Injection')\nPortSwigger Research: Template Injection\nMITRE ATT&CK: T1190 - Exploit Public-Facing Application",
-            status: "open"
-          });
+            status: "open" as const
+          };
+          
+          // Try AI enhancement
+          try {
+            const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+              vulnerableCode,
+              filePath,
+              'template-injection',
+              'Analyzing for template injection vulnerabilities'
+            );
+            
+            // Use AI analysis to enhance the vulnerability report if available
+            if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+              defaultVulnerability.remediation = aiAnalysis.remediation;
+              defaultVulnerability.description = `Template injection vulnerability detected. ${aiAnalysis.explanation}`;
+            }
+          } catch (error) {
+            console.error(`Template Injection Agent: AI analysis failed for ${filePath}:`, error);
+          }
+          
+          // Always report the vulnerability if pattern matches
+          vulnerabilities.push(defaultVulnerability);
           
           break;
         }
       }
     }
     
+    console.log(`Template Injection Agent: Found ${vulnerabilities.length} vulnerabilities in ${filePath}`);
     return vulnerabilities;
   }
 };

@@ -19,9 +19,12 @@ export const CommandInjectionAgent: AnalysisAgent = {
     
     // Skip files that are unlikely to contain command injection issues
     if (!isRelevantFile(filePath, content)) {
+      console.log(`Command Injection Agent: Skipping ${filePath} - not relevant`);
       return vulnerabilities;
     }
 
+    console.log(`Command Injection Agent: Analyzing ${filePath}`);
+    
     // Check if file contains patterns that might indicate command injection
     if (hasCommandExecutionPatterns(content)) {
       // Get all lines of the file
@@ -39,7 +42,24 @@ export const CommandInjectionAgent: AnalysisAgent = {
           
           // Determine if proper validation or sanitization is in place
           if (!hasSanitization(vulnerableCode)) {
-            // Use AI to confirm and provide accurate analysis
+            console.log(`Command Injection Agent: Found potential vulnerability at line ${lineNumber} in ${filePath}`);
+            
+            // Default vulnerability that will be reported
+            const defaultVulnerability = {
+              repositoryId: 0, // Will be set by the caller
+              type: 'Command Injection',
+              severity: 'critical' as const,
+              path: filePath,
+              lineStart: lineNumber - 3 > 0 ? lineNumber - 3 : 1,
+              lineEnd: lineNumber + 3 < lines.length ? lineNumber + 3 : lines.length,
+              vulnerableCode,
+              remediation: getRemediation(filePath),
+              description: 'Command injection vulnerability detected. User input appears to be used in command execution without proper sanitization, allowing attackers to execute arbitrary system commands.',
+              references: 'OWASP: Command Injection\nCWE-78: Improper Neutralization of Special Elements used in an OS Command\nMITRE ATT&CK: T1059 - Command and Scripting Interpreter',
+              status: 'open' as const
+            };
+            
+            // Use AI to enhance analysis and provide better remediation
             try {
               const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
                 vulnerableCode,
@@ -48,44 +68,23 @@ export const CommandInjectionAgent: AnalysisAgent = {
                 'Checking for command injection vulnerabilities'
               );
               
-              if (aiAnalysis.isVulnerable) {
-                vulnerabilities.push({
-                  repositoryId: 0, // Will be set by the caller
-                  type: 'Command Injection',
-                  severity: 'critical',
-                  path: filePath,
-                  lineStart: lineNumber - 3 > 0 ? lineNumber - 3 : 1,
-                  lineEnd: lineNumber + 3 < lines.length ? lineNumber + 3 : lines.length,
-                  vulnerableCode,
-                  remediation: aiAnalysis.remediation || getRemediation(filePath),
-                  description: `Command injection vulnerability detected. ${aiAnalysis.explanation}`,
-                  references: 'https://owasp.org/www-community/attacks/Command_Injection',
-                  status: 'open'
-                });
+              // Use AI analysis to enhance the vulnerability report if available
+              if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+                defaultVulnerability.remediation = aiAnalysis.remediation;
+                defaultVulnerability.description = `Command injection vulnerability detected. ${aiAnalysis.explanation}`;
               }
             } catch (error) {
               console.error(`Error analyzing command injection with AI for ${filePath}:`, error);
-              
-              // Fallback to pattern-based detection if AI analysis fails
-              vulnerabilities.push({
-                repositoryId: 0, // Will be set by the caller
-                type: 'Command Injection',
-                severity: 'critical',
-                path: filePath,
-                lineStart: lineNumber - 3 > 0 ? lineNumber - 3 : 1,
-                lineEnd: lineNumber + 3 < lines.length ? lineNumber + 3 : lines.length,
-                vulnerableCode,
-                remediation: getRemediation(filePath),
-                description: 'Potential command injection vulnerability detected. User input appears to be used in command execution without proper sanitization.',
-                references: 'https://owasp.org/www-community/attacks/Command_Injection',
-                status: 'open'
-              });
             }
+            
+            // Always report the vulnerability if pattern matches and no sanitization
+            vulnerabilities.push(defaultVulnerability);
           }
         }
       }
     }
     
+    console.log(`Command Injection Agent: Found ${vulnerabilities.length} vulnerabilities in ${filePath}`);
     return vulnerabilities;
   }
 };
@@ -94,20 +93,16 @@ export const CommandInjectionAgent: AnalysisAgent = {
  * Check if the file is relevant for command injection analysis
  */
 function isRelevantFile(filePath: string, content: string): boolean {
-  // Check file extension
-  const isRelevantExtension = /\.(js|ts|jsx|tsx|py|php|rb|pl|sh|java|go)$/i.test(filePath);
+  // Check file extension - be MORE permissive to catch more vulnerabilities
+  const isRelevantExtension = /\.(js|ts|jsx|tsx|py|php|rb|pl|sh|bash|java|go|cs|scala|kt|swift|rs)$/i.test(filePath);
   
-  // Skip test files and documentation
+  // Skip ONLY test files and documentation (but analyze everything else)
   const isTestFile = /(\btest\b|spec|\.test\.|\.spec\.|_test\.|_spec\.)/i.test(filePath);
-  const isDocFile = /\.(md|txt|json|yml|yaml|css|scss|html)$/i.test(filePath);
+  const isDocFile = /\.(md|txt|json|yml|yaml|css|scss)$/i.test(filePath);
   
-  // Only process relevant files that aren't tests or documentation
-  if (!isRelevantExtension || isTestFile || isDocFile) {
-    return false;
-  }
-  
-  // Check for command execution patterns in content
-  return hasCommandExecutionPatterns(content);
+  // More permissive: analyze ANY code file that might have command execution
+  // Don't require patterns in content - just check if it's a relevant file type
+  return isRelevantExtension && !isTestFile && !isDocFile;
 }
 
 /**

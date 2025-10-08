@@ -19,44 +19,50 @@ export const XxeDetectionAgent: AnalysisAgent = {
     
     // Skip files that are unlikely to contain XXE vulnerabilities
     if (!isRelevantFile(filePath, content)) {
+      console.log(`XXE Detection Agent: Skipping ${filePath} - not relevant`);
       return vulnerabilities;
     }
+    
+    console.log(`XXE Detection Agent: Analyzing ${filePath}`);
     
     // Get all lines of the file
     const lines = content.split('\n');
     
     // Check for XML parser configurations that might be vulnerable to XXE
     const xmlParserVulnerabilities = checkXmlParserVulnerabilities(lines, filePath);
-    vulnerabilities.push(...xmlParserVulnerabilities);
     
-    // If vulnerable configuration is found, use AI to validate
-    if (xmlParserVulnerabilities.length > 0) {
+    console.log(`XXE Detection Agent: Found ${xmlParserVulnerabilities.length} potential vulnerabilities in ${filePath}`);
+    
+    // Process each vulnerability found - AI enhances but doesn't gate
+    for (const vuln of xmlParserVulnerabilities) {
+      const vulnerableCode = content.split('\n').slice(vuln.lineStart - 1, vuln.lineEnd).join('\n');
+      
+      // Try AI enhancement
       try {
-        for (let i = 0; i < xmlParserVulnerabilities.length; i++) {
-          const vuln = xmlParserVulnerabilities[i];
-          const vulnerableCode = content.split('\n').slice(vuln.lineStart - 1, vuln.lineEnd).join('\n');
-          
-          const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
-            vulnerableCode,
-            filePath,
-            'xxe',
-            'Checking for XXE vulnerabilities'
-          );
-          
-          if (!aiAnalysis.isVulnerable) {
-            // Remove false positive from the list
-            vulnerabilities.splice(vulnerabilities.indexOf(vuln), 1);
-          } else {
-            // Update the description with AI insights
-            vuln.description = `XXE vulnerability detected. ${aiAnalysis.explanation}`;
+        const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+          vulnerableCode,
+          filePath,
+          'xxe',
+          'Checking for XXE vulnerabilities'
+        );
+        
+        // Use AI analysis to enhance the vulnerability report if available
+        if (aiAnalysis.isVulnerable && aiAnalysis.explanation) {
+          vuln.description = `XXE vulnerability detected. ${aiAnalysis.explanation}`;
+          if (aiAnalysis.remediation) {
+            vuln.remediation = aiAnalysis.remediation;
           }
         }
       } catch (error) {
-        console.error(`Error analyzing XXE with AI for ${filePath}:`, error);
-        // Continue with pattern-based vulnerabilities if AI fails
+        console.error(`XXE Detection Agent: AI analysis failed for ${filePath}:`, error);
+        // Continue with pattern-based vulnerability - AI failure doesn't block reporting
       }
+      
+      // Always report the vulnerability if pattern matches
+      vulnerabilities.push(vuln);
     }
     
+    console.log(`XXE Detection Agent: Reporting ${vulnerabilities.length} vulnerabilities in ${filePath}`);
     return vulnerabilities;
   }
 };
@@ -65,19 +71,16 @@ export const XxeDetectionAgent: AnalysisAgent = {
  * Check if file is relevant for XXE analysis
  */
 function isRelevantFile(filePath: string, content: string): boolean {
-  // Check file extension for relevant types
-  const isRelevantExtension = /\.(java|js|ts|jsx|tsx|py|php|rb|xml|jsp|asp|aspx|cshtml)$/i.test(filePath);
+  // Check file extension - MORE permissive to catch ALL XXE vulnerabilities
+  const isRelevantExtension = /\.(java|js|ts|jsx|tsx|py|php|rb|xml|jsp|asp|aspx|cshtml|go|cs|scala|kt|swift|rs)$/i.test(filePath);
   
-  // Skip test files, documentation and non-code files
+  // Skip ONLY test files and documentation
   const isTestFile = /(\btest\b|spec|\.test\.|\.spec\.|_test\.|_spec\.)/i.test(filePath);
-  const isDocFile = /\.(md|txt|json|yml|yaml|css|scss|html)$/i.test(filePath);
+  const isDocFile = /\.(md|txt|json|yml|yaml|css|scss)$/i.test(filePath);
   
-  if (!isRelevantExtension || isTestFile || isDocFile) {
-    return false;
-  }
-  
-  // Check for XML processing content
-  return hasXmlContent(content);
+  // More permissive: analyze ANY code file to catch ALL XXE vulnerabilities
+  // Don't require XML patterns in advance - check line by line instead
+  return isRelevantExtension && !isTestFile && !isDocFile;
 }
 
 /**

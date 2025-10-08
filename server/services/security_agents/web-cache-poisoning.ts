@@ -24,8 +24,11 @@ export const WebCachePoisoningAgent: AnalysisAgent = {
   async analyzeFile(filePath: string, content: string): Promise<InsertVulnerability[]> {
     // Skip irrelevant files to improve performance
     if (!isRelevantForCachePoisoning(filePath, content)) {
+      console.log(`Web Cache Poisoning Agent: Skipping ${filePath} - not relevant`);
       return [];
     }
+    
+    console.log(`Web Cache Poisoning Agent: Analyzing ${filePath}`);
     
     const vulnerabilities: InsertVulnerability[] = [];
     const lines = content.split('\n');
@@ -106,6 +109,7 @@ export const WebCachePoisoningAgent: AnalysisAgent = {
       }
     }
     
+    console.log(`Web Cache Poisoning Agent: Found ${vulnerabilities.length} vulnerabilities in ${filePath}`);
     return vulnerabilities;
   }
 };

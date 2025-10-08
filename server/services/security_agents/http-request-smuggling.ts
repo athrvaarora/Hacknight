@@ -24,8 +24,11 @@ export const HttpRequestSmugglingAgent: AnalysisAgent = {
   async analyzeFile(filePath: string, content: string): Promise<InsertVulnerability[]> {
     // Skip irrelevant files to improve performance
     if (!isRelevantForRequestSmuggling(filePath, content)) {
+      console.log(`HTTP Request Smuggling Agent: Skipping ${filePath} - not relevant`);
       return [];
     }
+    
+    console.log(`HTTP Request Smuggling Agent: Analyzing ${filePath}`);
     
     const vulnerabilities: InsertVulnerability[] = [];
     const lines = content.split('\n');
@@ -106,6 +109,7 @@ export const HttpRequestSmugglingAgent: AnalysisAgent = {
       }
     }
     
+    console.log(`HTTP Request Smuggling Agent: Found ${vulnerabilities.length} vulnerabilities in ${filePath}`);
     return vulnerabilities;
   }
 };

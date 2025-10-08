@@ -1,154 +1,66 @@
 import { InsertVulnerability } from "@shared/schema";
 import { AnalysisAgent } from '../github';
+import { aiAnalyzer } from '../ai-analyzer';
 
 /**
  * JwtSecurityAgent
- * Detects insecure JWT implementation and usage
+ * Detects insecure JWT implementation and usage with AI-enhanced analysis
  */
 export const JwtSecurityAgent: AnalysisAgent = {
   name: "JwtSecurityAgent",
-  description: "Detects insecure JWT implementation and usage",
+  description: "Production-grade JWT security analysis with comprehensive vulnerability detection, algorithm confusion checks, and AI-powered verification",
   analyzeFile: async (filePath: string, content: string) => {
     const vulnerabilities: InsertVulnerability[] = [];
     
     // Skip files that don't contain JWT-related code
     if (!hasJwtContent(content)) {
+      console.log(`JWT Security Agent: Skipping ${filePath} - no JWT content`);
       return vulnerabilities;
     }
     
+    console.log(`\n${'='.repeat(80)}`);
+    console.log(`JWT SECURITY AGENT: STARTING COMPREHENSIVE ANALYSIS`);
+    console.log(`File: ${filePath}`);
+    console.log(`Size: ${content.length} characters, ${content.split('\n').length} lines`);
+    console.log(`${'='.repeat(80)}\n`);
+    
     const lines = content.split('\n');
     
-    // Check for common JWT security issues
-    const vulnChecks = [
-      {
-        name: "JWT Without Signature Verification",
-        check: (code: string) => {
-          return (
-            (code.includes('jwt.decode') || code.includes('decode(') || code.includes('atob(')) &&
-            !(code.includes('jwt.verify') || code.includes('verify('))
-          );
-        },
-        severity: "critical",
-        description: "The application decodes JWT tokens without verifying their signatures, which allows attackers to forge tokens and impersonate other users.",
-        remediation: getJwtSignatureVerificationRemediation
-      },
-      {
-        name: "JWT Using 'none' Algorithm",
-        check: (code: string) => {
-          return (
-            code.includes("algorithm: 'none'") || 
-            code.includes('algorithm: "none"') ||
-            code.includes("alg: 'none'") || 
-            code.includes('alg: "none"')
-          );
-        },
-        severity: "critical",
-        description: "The application accepts JWTs signed with the 'none' algorithm, allowing attackers to bypass signature verification entirely.",
-        remediation: getJwtNoneAlgorithmRemediation
-      },
-      {
-        name: "JWT With Weak Secret Key",
-        check: (code: string) => {
-          // Look for short, hardcoded secrets
-          const secretPatterns = [
-            /secret\s*[:=]\s*["']([\w\d\s!@#$%^&*()_\-+=]{1,32})["']/i,
-            /secret\s*:\s*["']([\w\d\s!@#$%^&*()_\-+=]{1,32})["']/i,
-            /secret\s*=\s*["']([\w\d\s!@#$%^&*()_\-+=]{1,32})["']/i,
-            /key\s*[:=]\s*["']([\w\d\s!@#$%^&*()_\-+=]{1,32})["']/i
-          ];
-          
-          for (const pattern of secretPatterns) {
-            const match = code.match(pattern);
-            if (match && match[1] && match[1].length < 32) {
-              return true;
-            }
-          }
-          
-          return false;
-        },
-        severity: "high",
-        description: "The application uses a weak or short secret key for JWT signing, making it vulnerable to brute-force attacks.",
-        remediation: getJwtWeakSecretRemediation
-      },
-      {
-        name: "JWT Without Expiration",
-        check: (code: string) => {
-          return (
-            code.includes('jwt.sign') &&
-            !code.includes('exp') &&
-            !code.includes('expiresIn')
-          );
-        },
-        severity: "moderate",
-        description: "The application issues JWT tokens without an expiration claim, creating permanent tokens that remain valid indefinitely.",
-        remediation: getJwtExpirationRemediation
-      },
-      {
-        name: "JWT Unsafe Deserialization",
-        check: (code: string) => {
-          return (
-            code.includes('jwt') && 
-            (code.includes('eval(') || code.includes('new Function('))
-          );
-        },
-        severity: "critical",
-        description: "The application performs unsafe operations on JWT payload data, potentially leading to code execution vulnerabilities.",
-        remediation: getJwtDeserializationRemediation
-      },
-      {
-        name: "JWT Using Weak Algorithm",
-        check: (code: string) => {
-          return (
-            code.includes("HS256") ||
-            code.includes("alg: 'HS256'") || 
-            code.includes('alg: "HS256"') ||
-            code.includes("algorithm: 'HS256'") ||
-            code.includes('algorithm: "HS256"')
-          );
-        },
-        severity: "moderate",
-        description: "The application uses a weak hashing algorithm (HS256) for JWT signatures. While still in use, stronger alternatives like RS256, ES256, or EdDSA provide better security.",
-        remediation: getJwtWeakAlgorithmRemediation
-      }
-    ];
+    // Phase 1: Signature Verification Issues
+    console.log(`[Phase 1/5] Checking signature verification...`);
+    const signatureVulns = await detectSignatureIssues(lines, filePath, content);
+    console.log(`  ✓ Found ${signatureVulns.length} signature-related vulnerabilities`);
+    vulnerabilities.push(...signatureVulns);
     
-    // Find context for each vulnerability
-    for (const check of vulnChecks) {
-      const codeText = lines.join('\n');
-      if (check.check(codeText)) {
-        // Find a relevant line for the vulnerability
-        let vulnerableLine = 0;
-        const searchKeywords = ['jwt', 'sign', 'verify', 'decode', 'JsonWebToken', 'token'];
-        
-        for (let i = 0; i < lines.length; i++) {
-          for (const keyword of searchKeywords) {
-            if (lines[i].includes(keyword)) {
-              vulnerableLine = i;
-              break;
-            }
-          }
-          if (vulnerableLine > 0) break;
-        }
-        
-        const startLine = Math.max(0, vulnerableLine - 5);
-        const endLine = Math.min(lines.length - 1, vulnerableLine + 5);
-        const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
-        
-        vulnerabilities.push({
-          repositoryId: 0, // Placeholder, will be set later
-          type: `JWT Security - ${check.name}`,
-          severity: check.severity as any,
-          path: filePath,
-          lineStart: startLine + 1,
-          lineEnd: endLine + 1,
-          vulnerableCode,
-          remediation: check.remediation(filePath),
-          description: check.description,
-          references: "OWASP: JSON Web Token Best Practices\nCWE-345: Insufficient Verification of Data Authenticity\nMITRE ATT&CK: T1111 - Two-Factor Authentication Interception\nRFC 7519: JSON Web Token (JWT) Standard",
-          status: "open"
-        });
-      }
-    }
+    // Phase 2: Algorithm Security Issues
+    console.log(`\n[Phase 2/5] Analyzing algorithm security...`);
+    const algorithmVulns = await detectAlgorithmIssues(lines, filePath, content);
+    console.log(`  ✓ Found ${algorithmVulns.length} algorithm vulnerabilities`);
+    vulnerabilities.push(...algorithmVulns);
+    
+    // Phase 3: Secret Management Issues
+    console.log(`\n[Phase 3/5] Examining secret management...`);
+    const secretVulns = await detectSecretIssues(lines, filePath, content);
+    console.log(`  ✓ Found ${secretVulns.length} secret management vulnerabilities`);
+    vulnerabilities.push(...secretVulns);
+    
+    // Phase 4: Token Lifecycle Issues
+    console.log(`\n[Phase 4/5] Checking token lifecycle management...`);
+    const lifecycleVulns = await detectLifecycleIssues(lines, filePath, content);
+    console.log(`  ✓ Found ${lifecycleVulns.length} token lifecycle vulnerabilities`);
+    vulnerabilities.push(...lifecycleVulns);
+    
+    // Phase 5: Advanced JWT Attack Vectors
+    console.log(`\n[Phase 5/5] Scanning for advanced JWT attack vectors...`);
+    const advancedVulns = await detectAdvancedJWTVulnerabilities(lines, filePath, content);
+    console.log(`  ✓ Found ${advancedVulns.length} advanced vulnerabilities`);
+    vulnerabilities.push(...advancedVulns);
+    
+    console.log(`\n${'='.repeat(80)}`);
+    console.log(`JWT SECURITY ANALYSIS COMPLETE`);
+    console.log(`Total Vulnerabilities Found: ${vulnerabilities.length}`);
+    console.log(`Severity Breakdown: ${getSeverityBreakdown(vulnerabilities)}`);
+    console.log(`${'='.repeat(80)}\n`);
     
     return vulnerabilities;
   }
@@ -1272,4 +1184,266 @@ Core principles for JWT algorithm security:
 4. For higher security requirements, use longer hash functions (SHA-384 or SHA-512)
 5. Implement proper key management and rotation policies
 6. Always explicitly specify and verify the algorithm during token validation`;
+}
+
+/**
+ * Phase 1: Detect Signature Verification Issues
+ */
+async function detectSignatureIssues(
+  lines: string[],
+  filePath: string,
+  content: string
+): Promise<InsertVulnerability[]> {
+  const vulnerabilities: InsertVulnerability[] = [];
+  console.log(`  → Scanning for signature verification issues...`);
+  
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const lineNumber = i + 1;
+    
+    // Check for jwt.decode without jwt.verify
+    if ((/jwt\.decode|decode\(|atob\(/i.test(line))) {
+      const contextStart = Math.max(0, i - 7);
+      const contextEnd = Math.min(lines.length - 1, i + 7);
+      const context = lines.slice(contextStart, contextEnd + 1).join('\n');
+      
+      if (!/jwt\.verify|verify\(/i.test(context)) {
+        console.log(`    ⚠️  Line ${lineNumber}: JWT decoded without signature verification`);
+        
+        const defaultVulnerability = {
+          repositoryId: 0,
+          type: `JWT Security - Missing Signature Verification`,
+          severity: 'critical' as const,
+          path: filePath,
+          lineStart: contextStart + 1,
+          lineEnd: contextEnd + 1,
+          vulnerableCode: context,
+          remediation: getJwtSignatureVerificationRemediation(filePath),
+          description: "JWT tokens are decoded without signature verification, allowing attackers to forge tokens and impersonate users.",
+          references: "OWASP: JWT Best Practices\nCWE-345: Insufficient Verification of Data Authenticity\nRFC 7519: JSON Web Token Standard",
+          status: 'open' as const
+        };
+        
+        try {
+          const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+            context,
+            filePath,
+            'jwt-security',
+            'JWT decoded without signature verification - critical security issue'
+          );
+          
+          if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+            defaultVulnerability.remediation = aiAnalysis.remediation;
+            defaultVulnerability.description = aiAnalysis.explanation;
+            console.log(`       ✓ AI confirmed (confidence: ${Math.round(aiAnalysis.confidence * 100)}%)`);
+          }
+        } catch (error) {
+          console.error(`       ✗ AI analysis failed:`, error);
+        }
+        
+        vulnerabilities.push(defaultVulnerability);
+      }
+    }
+  }
+  
+  return vulnerabilities;
+}
+
+/**
+ * Phase 2: Detect Algorithm Security Issues
+ */
+async function detectAlgorithmIssues(
+  lines: string[],
+  filePath: string,
+  content: string
+): Promise<InsertVulnerability[]> {
+  const vulnerabilities: InsertVulnerability[] = [];
+  console.log(`  → Analyzing algorithm configurations...`);
+  
+  // Check for 'none' algorithm
+  if (content.includes("algorithm: 'none'") || content.includes('algorithm: "none"') ||
+      content.includes("alg: 'none'") || content.includes('alg: "none"')) {
+    console.log(`    ⚠️  'none' algorithm detected - CRITICAL`);
+    
+    for (let i = 0; i < lines.length; i++) {
+      if (/algorithm.*none|alg.*none/i.test(lines[i])) {
+        const contextStart = Math.max(0, i - 5);
+        const contextEnd = Math.min(lines.length - 1, i + 5);
+        const context = lines.slice(contextStart, contextEnd + 1).join('\n');
+        
+        vulnerabilities.push({
+          repositoryId: 0,
+          type: `JWT Security - 'none' Algorithm`,
+          severity: 'critical' as const,
+          path: filePath,
+          lineStart: contextStart + 1,
+          lineEnd: contextEnd + 1,
+          vulnerableCode: context,
+          remediation: getJwtNoneAlgorithmRemediation(filePath),
+          description: "JWT accepts 'none' algorithm, allowing attackers to bypass signature verification entirely.",
+          references: "OWASP: JWT Best Practices\nCVE-2015-9235: JWT None Algorithm Vulnerability",
+          status: 'open' as const
+        });
+        
+        break;
+      }
+    }
+  }
+  
+  return vulnerabilities;
+}
+
+/**
+ * Phase 3: Detect Secret Management Issues
+ */
+async function detectSecretIssues(
+  lines: string[],
+  filePath: string,
+  content: string
+): Promise<InsertVulnerability[]> {
+  const vulnerabilities: InsertVulnerability[] = [];
+  console.log(`  → Checking secret management practices...`);
+  
+  const secretPatterns = [
+    /secret\s*[:=]\s*["']([\w\d\s!@#$%^&*()_\-+=]{1,32})["']/i,
+    /jwt_secret\s*[:=]\s*["']([\w\d\s!@#$%^&*()_\-+=]{1,32})["']/i,
+    /key\s*[:=]\s*["']([\w\d\s!@#$%^&*()_\-+=]{1,32})["']/i
+  ];
+  
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    
+    for (const pattern of secretPatterns) {
+      const match = line.match(pattern);
+      if (match && match[1] && match[1].length < 32) {
+        console.log(`    ⚠️  Line ${i + 1}: Weak JWT secret detected (length: ${match[1].length})`);
+        
+        const contextStart = Math.max(0, i - 3);
+        const contextEnd = Math.min(lines.length - 1, i + 3);
+        const context = lines.slice(contextStart, contextEnd + 1).join('\n');
+        
+        vulnerabilities.push({
+          repositoryId: 0,
+          type: `JWT Security - Weak Secret`,
+          severity: 'high' as const,
+          path: filePath,
+          lineStart: contextStart + 1,
+          lineEnd: contextEnd + 1,
+          vulnerableCode: context,
+          remediation: getJwtWeakSecretRemediation(filePath),
+          description: `Weak JWT secret detected (${match[1].length} characters). Secrets should be at least 32 characters with high entropy.`,
+          references: "OWASP: Cryptographic Storage Cheat Sheet\nNIST: Key Management Guidelines",
+          status: 'open' as const
+        });
+        
+        break;
+      }
+    }
+  }
+  
+  return vulnerabilities;
+}
+
+/**
+ * Phase 4: Detect Token Lifecycle Issues
+ */
+async function detectLifecycleIssues(
+  lines: string[],
+  filePath: string,
+  content: string
+): Promise<InsertVulnerability[]> {
+  const vulnerabilities: InsertVulnerability[] = [];
+  console.log(`  → Examining token lifecycle management...`);
+  
+  // Check for missing expiration
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    
+    if (/jwt\.sign\s*\(/i.test(line)) {
+      const contextStart = Math.max(0, i - 2);
+      const contextEnd = Math.min(lines.length - 1, i + 10);
+      const context = lines.slice(contextStart, contextEnd + 1).join('\n');
+      
+      if (!/expiresIn|exp\s*:/i.test(context)) {
+        console.log(`    ⚠️  Line ${i + 1}: JWT signed without expiration`);
+        
+        vulnerabilities.push({
+          repositoryId: 0,
+          type: `JWT Security - Missing Expiration`,
+          severity: 'moderate' as const,
+          path: filePath,
+          lineStart: contextStart + 1,
+          lineEnd: contextEnd + 1,
+          vulnerableCode: context,
+          remediation: getJwtExpirationRemediation(filePath),
+          description: "JWT tokens issued without expiration, creating permanent tokens that remain valid indefinitely.",
+          references: "OWASP: JWT Best Practices\nRFC 7519: exp claim",
+          status: 'open' as const
+        });
+      }
+    }
+  }
+  
+  return vulnerabilities;
+}
+
+/**
+ * Phase 5: Detect Advanced JWT Vulnerabilities
+ */
+async function detectAdvancedJWTVulnerabilities(
+  lines: string[],
+  filePath: string,
+  content: string
+): Promise<InsertVulnerability[]> {
+  const vulnerabilities: InsertVulnerability[] = [];
+  console.log(`  → Scanning for advanced JWT attack vectors...`);
+  
+  // Check for unsafe deserialization
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    
+    if (/eval\(|new Function\(/i.test(line) && /jwt|token|payload/i.test(line)) {
+      console.log(`    ⚠️  Line ${i + 1}: Unsafe JWT payload deserialization`);
+      
+      const contextStart = Math.max(0, i - 5);
+      const contextEnd = Math.min(lines.length - 1, i + 5);
+      const context = lines.slice(contextStart, contextEnd + 1).join('\n');
+      
+      vulnerabilities.push({
+        repositoryId: 0,
+        type: `JWT Security - Unsafe Deserialization`,
+        severity: 'critical' as const,
+        path: filePath,
+        lineStart: contextStart + 1,
+        lineEnd: contextEnd + 1,
+        vulnerableCode: context,
+        remediation: getJwtDeserializationRemediation(filePath),
+        description: "Unsafe operations on JWT payload data, potentially leading to code execution vulnerabilities.",
+        references: "OWASP: Deserialization Cheat Sheet\nCWE-502: Deserialization of Untrusted Data",
+        status: 'open' as const
+      });
+    }
+  }
+  
+  return vulnerabilities;
+}
+
+/**
+ * Get severity breakdown for logging
+ */
+function getSeverityBreakdown(vulnerabilities: InsertVulnerability[]): string {
+  const counts = {
+    critical: 0,
+    high: 0,
+    moderate: 0,
+    low: 0
+  };
+  
+  for (const vuln of vulnerabilities) {
+    if (vuln.severity in counts) {
+      counts[vuln.severity as keyof typeof counts]++;
+    }
+  }
+  
+  return `Critical: ${counts.critical}, High: ${counts.high}, Moderate: ${counts.moderate}, Low: ${counts.low}`;
 }

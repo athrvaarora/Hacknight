@@ -1,5 +1,6 @@
 import { InsertVulnerability } from "@shared/schema";
 import { AnalysisAgent } from '../github';
+import { aiAnalyzer } from '../ai-analyzer';
 
 /**
  * SsrfDetectionAgent
@@ -7,14 +8,17 @@ import { AnalysisAgent } from '../github';
  */
 export const SsrfDetectionAgent: AnalysisAgent = {
   name: "SsrfDetectionAgent",
-  description: "Detects Server-Side Request Forgery (SSRF) vulnerabilities",
+  description: "Detects Server-Side Request Forgery (SSRF) vulnerabilities with AI-enhanced analysis",
   analyzeFile: async (filePath: string, content: string) => {
     const vulnerabilities: InsertVulnerability[] = [];
     
     // Skip non-relevant files
     if (!isRelevantForSsrf(filePath, content)) {
+      console.log(`SSRF Agent: Skipping ${filePath} - not relevant`);
       return vulnerabilities;
     }
+    
+    console.log(`SSRF Agent: Analyzing ${filePath}`);
     
     const lines = content.split('\n');
     
@@ -27,22 +31,47 @@ export const SsrfDetectionAgent: AnalysisAgent = {
         const endLine = Math.min(lines.length - 1, i + 3);
         const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
         
-        vulnerabilities.push({
+        console.log(`SSRF Agent: Found ${patternName} SSRF pattern at line ${i + 1} in ${filePath}`);
+        
+        // Default vulnerability that will be reported
+        const defaultVulnerability = {
           repositoryId: 0, // Placeholder, will be set later
           type: "Server-Side Request Forgery (SSRF)",
-          severity: "critical",
+          severity: "critical" as const,
           path: filePath,
           lineStart: startLine + 1,
           lineEnd: endLine + 1,
           vulnerableCode,
           remediation: getSsrfRemediation(patternName, filePath),
-          description: "Server-Side Request Forgery (SSRF) vulnerability detected in " + patternName + ". The application makes HTTP requests to an address specified in user-controlled input without proper validation, potentially allowing attackers to access internal services, scan internal networks, or perform denial of service attacks.",
-          references: "OWASP: Server-Side Request Forgery\nCWE-918: Server-Side Request Forgery (SSRF)\nMITRE ATT&CK: T1090 - Proxy\nNVD: CVE-2021-44228 (Log4Shell, a notable SSRF vector)",
-          status: "open"
-        });
+          description: `Server-Side Request Forgery (SSRF) vulnerability detected in ${patternName}. The application makes HTTP requests to an address specified in user-controlled input without proper validation, potentially allowing attackers to access internal services, scan internal networks, or perform denial of service attacks.`,
+          references: "OWASP: Server-Side Request Forgery\nCWE-918: Server-Side Request Forgery (SSRF)\nMITRE ATT&CK: T1090 - Proxy\nMITRE ATT&CK: T1595 - Active Scanning",
+          status: "open" as const
+        };
+        
+        // Try AI enhancement
+        try {
+          const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+            vulnerableCode,
+            filePath,
+            'ssrf',
+            `Analyzing for SSRF vulnerability in ${patternName} where user input may control HTTP request destinations`
+          );
+          
+          // Use AI analysis to enhance the vulnerability report if available
+          if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+            defaultVulnerability.remediation = aiAnalysis.remediation;
+            defaultVulnerability.description = `SSRF vulnerability detected in ${patternName}. ${aiAnalysis.explanation}`;
+          }
+        } catch (error) {
+          console.error(`SSRF Agent: AI analysis failed for ${filePath}:`, error);
+        }
+        
+        // Always report the vulnerability if pattern matches
+        vulnerabilities.push(defaultVulnerability);
       }
     }
     
+    console.log(`SSRF Agent: Found ${vulnerabilities.length} vulnerabilities in ${filePath}`);
     return vulnerabilities;
   }
 };

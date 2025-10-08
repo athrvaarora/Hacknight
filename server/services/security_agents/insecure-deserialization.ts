@@ -1,20 +1,24 @@
 import { InsertVulnerability } from "@shared/schema";
 import { AnalysisAgent } from '../github';
+import { aiAnalyzer } from '../ai-analyzer';
 
 /**
  * InsecureDeserializationAgent
- * Detects insecure deserialization vulnerabilities
+ * Detects insecure deserialization vulnerabilities with AI-enhanced analysis
  */
 export const InsecureDeserializationAgent: AnalysisAgent = {
   name: "InsecureDeserializationAgent",
-  description: "Detects insecure deserialization vulnerabilities across different languages and frameworks",
+  description: "Detects insecure deserialization vulnerabilities across different languages and frameworks with AI-enhanced analysis",
   analyzeFile: async (filePath: string, content: string) => {
     const vulnerabilities: InsertVulnerability[] = [];
     
     // Skip irrelevant files
     if (!isRelevantForDeserialization(filePath, content)) {
+      console.log(`Insecure Deserialization Agent: Skipping ${filePath} - not relevant`);
       return vulnerabilities;
     }
+    
+    console.log(`Insecure Deserialization Agent: Analyzing ${filePath}`);
     
     const lines = content.split('\n');
     const deserializationChecks = getDeserializationChecks(filePath);
@@ -31,7 +35,10 @@ export const InsecureDeserializationAgent: AnalysisAgent = {
           if (!hasSafeDeserialization(contextCode, check.safePatterns)) {
             const vulnerableCode = lines.slice(startContext, endContext + 1).join('\n');
             
-            vulnerabilities.push({
+            console.log(`Insecure Deserialization Agent: Found ${check.name} at line ${i + 1} in ${filePath}`);
+            
+            // Default vulnerability that will be reported
+            const defaultVulnerability = {
               repositoryId: 0, // Placeholder, will be set later
               type: "Insecure Deserialization",
               severity: check.severity,
@@ -40,10 +47,31 @@ export const InsecureDeserializationAgent: AnalysisAgent = {
               lineEnd: endContext + 1,
               vulnerableCode,
               remediation: getRemediationByLanguage(filePath, check.name),
-              description: "Insecure deserialization vulnerability detected: " + check.name + ". The application deserializes untrusted data without proper validation or type constraints, potentially allowing attackers to execute arbitrary code or manipulate application logic.",
-              references: "OWASP: A8:2017-Insecure Deserialization\nCWE-502: Deserialization of Untrusted Data\nMITRE ATT&CK: T1590.005 - Gather Victim Network Information: IP Addresses",
-              status: "open"
-            });
+              description: `Insecure deserialization vulnerability detected: ${check.name}. The application deserializes untrusted data without proper validation or type constraints, potentially allowing attackers to execute arbitrary code or manipulate application logic.`,
+              references: "OWASP: A8:2017-Insecure Deserialization\nCWE-502: Deserialization of Untrusted Data\nMITRE ATT&CK: T1203 - Exploitation for Client Execution",
+              status: "open" as const
+            };
+            
+            // Try AI enhancement
+            try {
+              const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+                vulnerableCode,
+                filePath,
+                'insecure-deserialization',
+                `Analyzing for insecure deserialization: ${check.name}`
+              );
+              
+              // Use AI analysis to enhance the vulnerability report if available
+              if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+                defaultVulnerability.remediation = aiAnalysis.remediation;
+                defaultVulnerability.description = `Insecure deserialization vulnerability: ${check.name}. ${aiAnalysis.explanation}`;
+              }
+            } catch (error) {
+              console.error(`Insecure Deserialization Agent: AI analysis failed for ${filePath}:`, error);
+            }
+            
+            // Always report the vulnerability if pattern matches
+            vulnerabilities.push(defaultVulnerability);
             
             break;
           }
@@ -51,6 +79,7 @@ export const InsecureDeserializationAgent: AnalysisAgent = {
       }
     }
     
+    console.log(`Insecure Deserialization Agent: Found ${vulnerabilities.length} vulnerabilities in ${filePath}`);
     return vulnerabilities;
   }
 };

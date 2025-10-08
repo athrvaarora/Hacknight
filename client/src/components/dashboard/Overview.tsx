@@ -44,11 +44,12 @@ const Overview: React.FC<OverviewProps> = ({ repository, vulnerabilities = [] })
   const [scanProgress, setScanProgress] = useState(0);
   const { toast } = useToast();
   
-  // Get vulnerability statistics
+  // Get vulnerability statistics (fetch even while analyzing for real-time updates)
   const { data: stats, isLoading: isStatsLoading } = useQuery({
     queryKey: ['/api/stats/vulnerabilities'],
     queryFn: fetchVulnerabilityStats,
-    enabled: repository.status === 'complete'
+    enabled: true, // Always fetch to show real-time counts
+    refetchInterval: repository.status === 'analyzing' ? 2000 : false // Poll every 2s while analyzing
   });
   
   // Get sandbox deployment if available
@@ -100,11 +101,16 @@ const Overview: React.FC<OverviewProps> = ({ repository, vulnerabilities = [] })
   const renderStatusBanner = () => {
     if (repository.status === 'pending' || repository.status === 'analyzing') {
       return (
-        <Alert className="mb-6 bg-yellow-500/10 border-yellow-500/20">
-          <Clock className="h-4 w-4 text-yellow-500" />
-          <AlertTitle>Analysis in progress</AlertTitle>
+        <Alert className="mb-6 bg-blue-500/10 border-blue-500/20">
+          <Clock className="h-4 w-4 text-blue-500 animate-pulse" />
+          <AlertTitle>🔍 Analysis in progress</AlertTitle>
           <AlertDescription>
-            Your repository is currently being {repository.status === 'pending' ? 'prepared' : 'analyzed'} for security vulnerabilities. This may take a few minutes.
+            Your repository is being analyzed for security vulnerabilities. 
+            {vulnerabilities && vulnerabilities.length > 0 && (
+              <span className="block mt-1 font-medium text-blue-400">
+                {vulnerabilities.length} vulnerabilities discovered so far (updating in real-time)...
+              </span>
+            )}
           </AlertDescription>
         </Alert>
       );

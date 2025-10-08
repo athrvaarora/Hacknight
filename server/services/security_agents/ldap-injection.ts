@@ -1,13 +1,14 @@
 import { InsertVulnerability } from "@shared/schema";
 import { AnalysisAgent } from '../github';
+import { aiAnalyzer } from '../ai-analyzer';
 
 /**
  * LdapInjectionAgent
- * Detects LDAP injection vulnerabilities
+ * Detects LDAP injection vulnerabilities with AI-enhanced analysis
  */
 export const LdapInjectionAgent: AnalysisAgent = {
   name: "LdapInjectionAgent",
-  description: "Detects LDAP injection vulnerabilities",
+  description: "Detects LDAP injection vulnerabilities with AI-enhanced analysis",
   analyzeFile: async (filePath: string, content: string) => {
     const vulnerabilities: InsertVulnerability[] = [];
     const lines = content.split('\n');
@@ -17,8 +18,11 @@ export const LdapInjectionAgent: AnalysisAgent = {
         !content.includes('LDAP') && 
         !content.includes('ActiveDirectory') &&
         !content.includes('ldapjs')) {
+      console.log(`LDAP Injection Agent: Skipping ${filePath} - no LDAP content`);
       return vulnerabilities;
     }
+    
+    console.log(`LDAP Injection Agent: Analyzing ${filePath}`);
     
     const patterns = [
       /ldap\.search/i,
@@ -103,10 +107,13 @@ Additional security measures:
 4. Consider using prepared statements or parameterized filters
 5. Use a Web Application Firewall (WAF) as an additional layer of protection`;
             
-            vulnerabilities.push({
+            console.log(`LDAP Injection Agent: Found vulnerability at line ${i + 1} in ${filePath}`);
+            
+            // Default vulnerability that will be reported
+            const defaultVulnerability = {
               repositoryId: 0, // Placeholder, will be set later
               type: "LDAP Injection",
-              severity: "critical",
+              severity: "critical" as const,
               path: filePath,
               lineStart: startLine + 1,
               lineEnd: endLine + 1,
@@ -114,8 +121,29 @@ Additional security measures:
               remediation,
               description: "LDAP injection vulnerability detected. The application constructs LDAP queries using unsanitized user input, which could allow attackers to manipulate the query structure and gain unauthorized access to sensitive information.",
               references: "OWASP: LDAP Injection Prevention Cheat Sheet\nCWE-90: Improper Neutralization of Special Elements used in an LDAP Query ('LDAP Injection')\nMITRE ATT&CK: T1212 - Exploitation for Credential Access",
-              status: "open"
-            });
+              status: "open" as const
+            };
+            
+            // Try AI enhancement
+            try {
+              const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+                vulnerableCode,
+                filePath,
+                'ldap-injection',
+                'Analyzing for LDAP injection vulnerabilities'
+              );
+              
+              // Use AI analysis to enhance the vulnerability report if available
+              if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+                defaultVulnerability.remediation = aiAnalysis.remediation;
+                defaultVulnerability.description = `LDAP injection vulnerability detected. ${aiAnalysis.explanation}`;
+              }
+            } catch (error) {
+              console.error(`LDAP Injection Agent: AI analysis failed for ${filePath}:`, error);
+            }
+            
+            // Always report the vulnerability if pattern matches
+            vulnerabilities.push(defaultVulnerability);
             
             break;
           }
@@ -123,6 +151,7 @@ Additional security measures:
       }
     }
     
+    console.log(`LDAP Injection Agent: Found ${vulnerabilities.length} vulnerabilities in ${filePath}`);
     return vulnerabilities;
   }
 };

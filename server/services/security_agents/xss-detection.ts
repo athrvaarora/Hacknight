@@ -62,9 +62,11 @@ export const XssDetectionAgent: AnalysisAgent = {
     
     // Skip files that are unlikely to have XSS issues
     if (!isWebRelatedFile(filePath, content)) {
+      console.log(`XSS Agent: Skipping ${filePath} - not web-related file`);
       return vulnerabilities;
     }
     
+    console.log(`XSS Agent: Analyzing ${filePath} for XSS vulnerabilities`);
     const lines = content.split('\n');
     
     // Check for reflected XSS (user input directly output to responses)
@@ -77,8 +79,23 @@ export const XssDetectionAgent: AnalysisAgent = {
         const endLine = Math.min(lines.length - 1, lineIndex + 3);
         const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
         
+        // Default vulnerability that will be reported
+        const defaultVulnerability = {
+          repositoryId: 0,
+          type: "Cross-Site Scripting (Reflected)",
+          severity: "critical" as const,
+          path: filePath,
+          lineStart: startLine + 1,
+          lineEnd: endLine + 1,
+          vulnerableCode,
+          remediation: getFrameworkSpecificRemediation(filePath),
+          description: "Reflected XSS vulnerability detected. The application outputs user-controlled data to HTML without proper encoding or sanitization, allowing attackers to inject and execute malicious scripts in users' browsers.",
+          references: "OWASP: Cross-Site Scripting Prevention Cheat Sheet\nCWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')\nMITRE ATT&CK: T1059.007 - Command and Scripting Interpreter: JavaScript",
+          status: "open" as const
+        };
+        
         try {
-          // Use AI to analyze and provide remediation
+          // Use AI to enhance analysis and provide better remediation
           const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
             vulnerableCode,
             filePath,
@@ -86,39 +103,18 @@ export const XssDetectionAgent: AnalysisAgent = {
             'Analyzing for reflected XSS vulnerabilities where user input is output to HTML responses'
           );
           
-          if (aiAnalysis.isVulnerable) {
-            vulnerabilities.push({
-              repositoryId: 0,
-              type: "Cross-Site Scripting (Reflected)",
-              severity: "critical",
-              path: filePath,
-              lineStart: startLine + 1,
-              lineEnd: endLine + 1,
-              vulnerableCode,
-              remediation: aiAnalysis.remediation || getFrameworkSpecificRemediation(filePath),
-              description: aiAnalysis.explanation || "Reflected XSS vulnerability detected. The application outputs user-controlled data to HTML without proper encoding or sanitization, allowing attackers to inject and execute malicious scripts in users' browsers.",
-              references: "OWASP: Cross-Site Scripting Prevention Cheat Sheet\nCWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')\nMITRE ATT&CK: T1059.007 - Command and Scripting Interpreter: JavaScript",
-              status: "open"
-            });
+          // Use AI analysis to enhance the vulnerability report if available
+          if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+            defaultVulnerability.remediation = aiAnalysis.remediation;
+            defaultVulnerability.description = aiAnalysis.explanation || defaultVulnerability.description;
           }
         } catch (error) {
-          // Fallback to pattern-based detection if AI analysis fails
+          // AI analysis failed, but we still report the vulnerability based on pattern matching
           console.error("AI analysis failed for XSS detection:", error);
-          
-          vulnerabilities.push({
-            repositoryId: 0,
-            type: "Cross-Site Scripting (Reflected)",
-            severity: "critical",
-            path: filePath,
-            lineStart: startLine + 1,
-            lineEnd: endLine + 1,
-            vulnerableCode,
-            remediation: getFrameworkSpecificRemediation(filePath),
-            description: "Reflected XSS vulnerability detected. The application outputs user-controlled data to HTML without proper encoding or sanitization, allowing attackers to inject and execute malicious scripts in users' browsers.",
-            references: "OWASP: Cross-Site Scripting Prevention Cheat Sheet\nCWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')\nMITRE ATT&CK: T1059.007 - Command and Scripting Interpreter: JavaScript",
-            status: "open"
-          });
         }
+        
+        // Always report the vulnerability if pattern matches
+        vulnerabilities.push(defaultVulnerability);
       }
     }
     
@@ -132,8 +128,23 @@ export const XssDetectionAgent: AnalysisAgent = {
         const endLine = Math.min(lines.length - 1, lineIndex + 3);
         const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
         
+        // Default vulnerability that will be reported
+        const defaultVulnerability = {
+          repositoryId: 0,
+          type: "Cross-Site Scripting (DOM-based)",
+          severity: "high" as const,
+          path: filePath,
+          lineStart: startLine + 1,
+          lineEnd: endLine + 1,
+          vulnerableCode,
+          remediation: getFrameworkSpecificRemediation(filePath),
+          description: "DOM-based XSS vulnerability detected. The application manipulates the DOM using potentially untrusted data, allowing attackers to inject and execute malicious scripts in users' browsers.",
+          references: "OWASP: DOM-based XSS Prevention Cheat Sheet\nCWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')\nMITRE ATT&CK: T1059.007 - Command and Scripting Interpreter: JavaScript",
+          status: "open" as const
+        };
+        
         try {
-          // Use AI to analyze and provide remediation
+          // Use AI to enhance analysis and provide better remediation
           const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
             vulnerableCode,
             filePath,
@@ -141,39 +152,18 @@ export const XssDetectionAgent: AnalysisAgent = {
             'Analyzing for DOM-based XSS vulnerabilities where user-controllable data is used to manipulate the DOM'
           );
           
-          if (aiAnalysis.isVulnerable) {
-            vulnerabilities.push({
-              repositoryId: 0,
-              type: "Cross-Site Scripting (DOM-based)",
-              severity: "high",
-              path: filePath,
-              lineStart: startLine + 1,
-              lineEnd: endLine + 1,
-              vulnerableCode,
-              remediation: aiAnalysis.remediation || getFrameworkSpecificRemediation(filePath),
-              description: aiAnalysis.explanation || "DOM-based XSS vulnerability detected. The application manipulates the DOM using potentially untrusted data, allowing attackers to inject and execute malicious scripts in users' browsers.",
-              references: "OWASP: DOM-based XSS Prevention Cheat Sheet\nCWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')\nMITRE ATT&CK: T1059.007 - Command and Scripting Interpreter: JavaScript",
-              status: "open"
-            });
+          // Use AI analysis to enhance the vulnerability report if available
+          if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+            defaultVulnerability.remediation = aiAnalysis.remediation;
+            defaultVulnerability.description = aiAnalysis.explanation || defaultVulnerability.description;
           }
         } catch (error) {
-          // Fallback to pattern-based detection if AI analysis fails
+          // AI analysis failed, but we still report the vulnerability based on pattern matching
           console.error("AI analysis failed for XSS detection:", error);
-          
-          vulnerabilities.push({
-            repositoryId: 0,
-            type: "Cross-Site Scripting (DOM-based)",
-            severity: "high",
-            path: filePath,
-            lineStart: startLine + 1,
-            lineEnd: endLine + 1,
-            vulnerableCode,
-            remediation: getFrameworkSpecificRemediation(filePath),
-            description: "DOM-based XSS vulnerability detected. The application manipulates the DOM using potentially untrusted data, allowing attackers to inject and execute malicious scripts in users' browsers.",
-            references: "OWASP: DOM-based XSS Prevention Cheat Sheet\nCWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')\nMITRE ATT&CK: T1059.007 - Command and Scripting Interpreter: JavaScript",
-            status: "open"
-          });
         }
+        
+        // Always report the vulnerability if pattern matches
+        vulnerabilities.push(defaultVulnerability);
       }
     }
     
@@ -187,8 +177,23 @@ export const XssDetectionAgent: AnalysisAgent = {
         const endLine = Math.min(lines.length - 1, lineIndex + 3);
         const vulnerableCode = lines.slice(startLine, endLine + 1).join('\n');
         
+        // Default vulnerability that will be reported
+        const defaultVulnerability = {
+          repositoryId: 0,
+          type: "Cross-Site Scripting (Template)",
+          severity: "critical" as const,
+          path: filePath,
+          lineStart: startLine + 1,
+          lineEnd: endLine + 1,
+          vulnerableCode,
+          remediation: getFrameworkSpecificRemediation(filePath),
+          description: "Template-based XSS vulnerability detected. The application renders HTML from templates with insufficient sanitization, allowing attackers to inject and execute malicious scripts.",
+          references: "OWASP: Cross-Site Scripting Prevention Cheat Sheet\nCWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')\nMITRE ATT&CK: T1059.007 - Command and Scripting Interpreter: JavaScript",
+          status: "open" as const
+        };
+        
         try {
-          // Use AI to analyze and provide remediation
+          // Use AI to enhance analysis and provide better remediation
           const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
             vulnerableCode,
             filePath,
@@ -196,42 +201,23 @@ export const XssDetectionAgent: AnalysisAgent = {
             'Analyzing for template-based XSS vulnerabilities where unsafe template rendering occurs'
           );
           
-          if (aiAnalysis.isVulnerable) {
-            vulnerabilities.push({
-              repositoryId: 0,
-              type: "Cross-Site Scripting (Template)",
-              severity: "critical",
-              path: filePath,
-              lineStart: startLine + 1,
-              lineEnd: endLine + 1,
-              vulnerableCode,
-              remediation: aiAnalysis.remediation || getFrameworkSpecificRemediation(filePath),
-              description: aiAnalysis.explanation || "Template-based XSS vulnerability detected. The application renders HTML from templates with insufficient sanitization, allowing attackers to inject and execute malicious scripts.",
-              references: "OWASP: Cross-Site Scripting Prevention Cheat Sheet\nCWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')\nMITRE ATT&CK: T1059.007 - Command and Scripting Interpreter: JavaScript",
-              status: "open"
-            });
+          // Use AI analysis to enhance the vulnerability report if available
+          if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+            defaultVulnerability.remediation = aiAnalysis.remediation;
+            defaultVulnerability.description = aiAnalysis.explanation || defaultVulnerability.description;
           }
         } catch (error) {
-          // Fallback to pattern-based detection if AI analysis fails
+          // AI analysis failed, but we still report the vulnerability based on pattern matching
           console.error("AI analysis failed for XSS detection:", error);
-          
-          vulnerabilities.push({
-            repositoryId: 0,
-            type: "Cross-Site Scripting (Template)",
-            severity: "critical",
-            path: filePath,
-            lineStart: startLine + 1,
-            lineEnd: endLine + 1,
-            vulnerableCode,
-            remediation: getFrameworkSpecificRemediation(filePath),
-            description: "Template-based XSS vulnerability detected. The application renders HTML from templates with insufficient sanitization, allowing attackers to inject and execute malicious scripts.",
-            references: "OWASP: Cross-Site Scripting Prevention Cheat Sheet\nCWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')\nMITRE ATT&CK: T1059.007 - Command and Scripting Interpreter: JavaScript",
-            status: "open"
-          });
         }
+        
+        // Always report the vulnerability if pattern matches
+        console.log(`XSS Agent: Found template XSS at line ${startLine + 1} in ${filePath}`);
+        vulnerabilities.push(defaultVulnerability);
       }
     }
     
+    console.log(`XSS Agent: Found ${vulnerabilities.length} vulnerabilities in ${filePath}`);
     return vulnerabilities;
   }
 };

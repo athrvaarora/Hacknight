@@ -120,26 +120,8 @@ const Vulnerabilities: React.FC<VulnerabilitiesProps> = ({ repository, vulnerabi
     setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc');
   };
   
-  if (repository.status !== 'complete') {
-    return (
-      <div className="space-y-6">
-        <h1 className="text-3xl font-bold mb-2">Vulnerabilities</h1>
-        <p className="text-muted-foreground mb-6">
-          Repository: <span className="text-primary font-medium">{repository.owner}/{repository.name}</span>
-        </p>
-        
-        <Alert className="bg-yellow-500/10 border-yellow-500/20">
-          <AlertCircle className="h-4 w-4 text-yellow-500" />
-          <AlertTitle>Analysis not complete</AlertTitle>
-          <AlertDescription>
-            The vulnerability list will be available once the repository analysis is complete.
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
-  
-  if (vulnerabilities.length === 0) {
+  // Show "no vulnerabilities" only if analysis is complete AND no vulnerabilities found
+  if (repository.status === 'complete' && vulnerabilities.length === 0) {
     return (
       <div className="space-y-6">
         <h1 className="text-3xl font-bold mb-2">Vulnerabilities</h1>
@@ -162,6 +144,26 @@ const Vulnerabilities: React.FC<VulnerabilitiesProps> = ({ repository, vulnerabi
     );
   }
   
+  // Show "analyzing" message only if no vulnerabilities found yet
+  if (repository.status === 'analyzing' && vulnerabilities.length === 0) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-3xl font-bold mb-2">Vulnerabilities</h1>
+        <p className="text-muted-foreground mb-6">
+          Repository: <span className="text-primary font-medium">{repository.owner}/{repository.name}</span>
+        </p>
+        
+        <Alert className="bg-blue-500/10 border-blue-500/20">
+          <AlertCircle className="h-4 w-4 text-blue-500 animate-pulse" />
+          <AlertTitle>Analysis in progress</AlertTitle>
+          <AlertDescription>
+            Scanning repository files for security vulnerabilities. Results will appear here as they're discovered.
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+  
   return (
     <motion.div
       variants={staggerContainer(0.1, 0.1)}
@@ -174,6 +176,18 @@ const Vulnerabilities: React.FC<VulnerabilitiesProps> = ({ repository, vulnerabi
         <p className="text-muted-foreground mb-6">
           Repository: <span className="text-primary font-medium">{repository.owner}/{repository.name}</span>
         </p>
+        
+        {/* Show real-time analysis banner when still analyzing */}
+        {repository.status === 'analyzing' && (
+          <Alert className="bg-blue-500/10 border-blue-500/20 mb-4">
+            <AlertCircle className="h-4 w-4 text-blue-500 animate-pulse" />
+            <AlertTitle>🔍 Analysis in progress</AlertTitle>
+            <AlertDescription>
+              Vulnerabilities are appearing in real-time as files are analyzed. 
+              {vulnerabilities.length > 0 && ` Found ${vulnerabilities.length} so far...`}
+            </AlertDescription>
+          </Alert>
+        )}
       </motion.div>
       
       <motion.div variants={fadeIn('up', 'tween', 0.3, 0.8)}>

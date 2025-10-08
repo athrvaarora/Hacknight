@@ -19,8 +19,11 @@ export const PathTraversalAgent: AnalysisAgent = {
     
     // Skip files that are unlikely to contain path traversal issues
     if (!isRelevantFile(filePath, content)) {
+      console.log(`Path Traversal Agent: Skipping ${filePath} - not relevant`);
       return vulnerabilities;
     }
+    
+    console.log(`Path Traversal Agent: Analyzing ${filePath}`);
     
     // Get all lines of the file
     const lines = content.split('\n');
@@ -43,8 +46,25 @@ export const PathTraversalAgent: AnalysisAgent = {
         
         // Check if there is proper path validation or sanitization
         if (!hasPathValidation(vulnerableCode)) {
+          console.log(`Path Traversal Agent: Found potential vulnerability at line ${lineNumber} in ${filePath}`);
+          
+          // Default vulnerability that will be reported
+          const defaultVulnerability = {
+            repositoryId: 0, // Will be set by the caller
+            type: 'Path Traversal',
+            severity: 'high' as const,
+            path: filePath,
+            lineStart: Math.max(1, lineNumber - 5),
+            lineEnd: Math.min(lines.length, lineNumber + 5),
+            vulnerableCode,
+            remediation: getRemediation(filePath),
+            description: 'Path traversal vulnerability detected. User input is used in file operations without proper validation or sanitization, allowing attackers to access files outside the intended directory.',
+            references: 'OWASP: Path Traversal\nCWE-22: Improper Limitation of a Pathname to a Restricted Directory (Path Traversal)\nMITRE ATT&CK: T1083 - File and Directory Discovery',
+            status: 'open' as const
+          };
+          
           try {
-            // Use AI to analyze and validate the vulnerability
+            // Use AI to enhance the vulnerability report
             const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
               vulnerableCode,
               filePath,
@@ -52,43 +72,22 @@ export const PathTraversalAgent: AnalysisAgent = {
               'Checking for path traversal vulnerabilities where user input can access unauthorized files'
             );
             
-            if (aiAnalysis.isVulnerable) {
-              vulnerabilities.push({
-                repositoryId: 0, // Will be set by the caller
-                type: 'Path Traversal',
-                severity: 'high',
-                path: filePath,
-                lineStart: Math.max(1, lineNumber - 5),
-                lineEnd: Math.min(lines.length, lineNumber + 5),
-                vulnerableCode,
-                remediation: aiAnalysis.remediation || getRemediation(filePath),
-                description: `Path traversal vulnerability detected. ${aiAnalysis.explanation}`,
-                references: 'https://owasp.org/www-community/attacks/Path_Traversal',
-                status: 'open'
-              });
+            // Use AI analysis to enhance the vulnerability report if available
+            if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+              defaultVulnerability.remediation = aiAnalysis.remediation;
+              defaultVulnerability.description = `Path traversal vulnerability detected. ${aiAnalysis.explanation}`;
             }
           } catch (error) {
             console.error(`Error analyzing path traversal with AI for ${filePath}:`, error);
-            
-            // Fallback to pattern-based detection if AI analysis fails
-            vulnerabilities.push({
-              repositoryId: 0, // Will be set by the caller
-              type: 'Path Traversal',
-              severity: 'high',
-              path: filePath,
-              lineStart: Math.max(1, lineNumber - 5),
-              lineEnd: Math.min(lines.length, lineNumber + 5),
-              vulnerableCode,
-              remediation: getRemediation(filePath),
-              description: 'Potential path traversal vulnerability detected. User input is used in file operations without proper validation or sanitization.',
-              references: 'https://owasp.org/www-community/attacks/Path_Traversal',
-              status: 'open'
-            });
           }
+          
+          // Always report the vulnerability if pattern matches and no validation
+          vulnerabilities.push(defaultVulnerability);
         }
       }
     }
     
+    console.log(`Path Traversal Agent: Found ${vulnerabilities.length} vulnerabilities in ${filePath}`);
     return vulnerabilities;
   }
 };
@@ -97,20 +96,16 @@ export const PathTraversalAgent: AnalysisAgent = {
  * Check if file is relevant for path traversal analysis
  */
 function isRelevantFile(filePath: string, content: string): boolean {
-  // Check file extension
-  const isRelevantExtension = /\.(js|ts|jsx|tsx|py|php|rb|java|go|cs|cpp|c|jsp|asp|aspx)$/i.test(filePath);
+  // Check file extension - MORE permissive to catch ALL vulnerabilities
+  const isRelevantExtension = /\.(js|ts|jsx|tsx|py|php|rb|java|go|cs|cpp|c|jsp|asp|aspx|scala|kt|swift|rs)$/i.test(filePath);
   
-  // Skip test files and documentation
+  // Skip ONLY test files and documentation
   const isTestFile = /(\btest\b|spec|\.test\.|\.spec\.|_test\.|_spec\.)/i.test(filePath);
-  const isDocFile = /\.(md|txt|json|yml|yaml|css|scss|html)$/i.test(filePath);
+  const isDocFile = /\.(md|txt|json|yml|yaml|css|scss)$/i.test(filePath);
   
-  // Only process relevant files that aren't tests or documentation
-  if (!isRelevantExtension || isTestFile || isDocFile) {
-    return false;
-  }
-  
-  // Check for both file operations and user input patterns
-  return hasFileOperations(content) && hasUserInput(content);
+  // More permissive: analyze ANY code file (not just those with obvious patterns)
+  // This ensures we don't miss vulnerabilities in files that don't match pre-filters
+  return isRelevantExtension && !isTestFile && !isDocFile;
 }
 
 /**
@@ -119,26 +114,28 @@ function isRelevantFile(filePath: string, content: string): boolean {
 function hasFileOperations(content: string): boolean {
   const fileOperationPatterns = [
     // Node.js file operations
-    /\b(fs\.(read|write)|fs\.(open|close|readFile|writeFile|appendFile|readdir|access|stat))\b/i,
-    /\bpath\.(join|resolve|normalize)\b/i,
+    /\bfs\.(read|write|open|close|readFile|writeFile|appendFile|readdir|access|stat|unlink|rename|mkdir|rmdir)\b/i,
+    /\bpath\.(join|resolve|normalize)\s*\(/i,
+    /\brequire\s*\(\s*['"]fs['"]\s*\)/i,
     
-    // Python file operations
-    /\b(open|file|with\s+open)\(/i,
-    /\b(os\.(path|listdir|walk|access|remove|rename|stat))\b/i,
+    // Python file operations  
+    /\bopen\s*\(/i,
+    /\bwith\s+open\s*\(/i,
+    /\bos\.(path\.|listdir|walk|access|remove|rename|stat|mkdir|rmdir)\b/i,
+    /\bimport\s+os\b/i,
+    /\bfrom\s+os\s+import\b/i,
     
     // PHP file operations
-    /\b(fopen|file_get_contents|file_put_contents|readfile|include|require|include_once|require_once)\b/i,
+    /\b(fopen|file_get_contents|file_put_contents|readfile|include|require|include_once|require_once)\s*\(/i,
     
     // Java file operations
-    /\b(File|FileInputStream|FileOutputStream|FileReader|FileWriter|Files\.(read|write|list|lines|walk|move|copy))\b/i,
-    /\b(Paths\.get)\b/i,
+    /\b(FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile)\b/i,
+    /\bFiles\.(read|write|list|lines|walk|move|copy|delete|exists)\b/i,
+    /\bPaths\.get\s*\(/i,
     
     // Ruby file operations
-    /\b(File\.(open|read|write|read|readlines|exist\?|rename|delete))\b/i,
-    /\b(Dir\.(glob|foreach|entries|mkdir|pwd))\b/i,
-    
-    // Generic file operation patterns
-    /\b(download|upload|file|path|directory|folder)\b/i
+    /\bFile\.(open|read|write|readlines|exist\?|rename|delete)\b/i,
+    /\bDir\.(glob|foreach|entries|mkdir|pwd)\b/i
   ];
   
   return fileOperationPatterns.some(pattern => pattern.test(content));
@@ -149,28 +146,21 @@ function hasFileOperations(content: string): boolean {
  */
 function hasUserInput(content: string): boolean {
   const userInputPatterns = [
-    // HTTP request parameters
-    /\b(req\.params|req\.query|req\.body|request\.params|request\.query|request\.body)\b/i,
+    // HTTP request parameters - be specific about request object access
+    /\b(req\.params|req\.query|req\.body|req\.files|request\.params|request\.query|request\.body|request\.files)\b/i,
     /\b(params|query|body)\[["'].*["']\]/i,
     
-    // URL parameters
-    /\b(url\.parse|URL|window\.location|location\.href|location\.search|location\.hash)\b/i,
+    // PHP inputs - specific superglobals
+    /\b(\$_GET|\$_POST|\$_REQUEST|\$_FILES)\b/i,
     
-    // Form inputs
-    /\b(document\.get.*?\(|getElementById|querySelector|getElementByName|getElementsByClassName)\b/i,
-    /\b(input\.value|value\.trim|target\.value)\b/i,
+    // Python inputs - specific request object access
+    /\b(request\.(args|form|values|files|json|data)|flask\.request\.|django\.request\.)\b/i,
     
-    // Common user input variables
-    /\b(user(Input)?|input|param|query|file(name)?|path|dir(ectory)?)\b/i,
+    // File upload handling patterns
+    /\b(multer|upload|formidable|busboy|express-fileupload)\b/i,
     
-    // PHP inputs
-    /\b(_GET|_POST|_REQUEST|_FILES)\b/i,
-    
-    // Python inputs
-    /\b(request\.(args|form|values|files)|input\(|raw_input\()\b/i,
-    
-    // Generic patterns
-    /\b(user|client|customer|visitor|member|input)\b/i
+    // Command line arguments (less risky but still relevant)
+    /\b(process\.argv|sys\.argv|ARGV|args\[)\b/i
   ];
   
   return userInputPatterns.some(pattern => pattern.test(content));
@@ -180,29 +170,29 @@ function hasUserInput(content: string): boolean {
  * Check if line contains file operations with user input
  */
 function hasFileOperationWithUserInput(line: string): boolean {
-  // File operation patterns
+  // File operation patterns - specific to actual file system operations
   const fileOpPatterns = [
     // Filesystem operations in various languages
-    /\b(fs\.(read|write).*|fs\.(open|close|readFile|writeFile|appendFile|readdir|readSync|writeSync|access))\b/i,
-    /\bpath\.(join|resolve|normalize)\b/i,
-    /\b(open|file|with\s+open)\(/i,
-    /\b(os\.(path|listdir|walk|access|remove|rename|stat))\b/i,
-    /\b(fopen|file_get_contents|file_put_contents|readfile|include|require)\b/i,
-    /\b(File|FileInputStream|FileOutputStream|FileReader|FileWriter)\b/i,
-    /\b(Files\.(read|write|list|lines|walk|move|copy))\b/i,
-    /\b(Paths\.get)\b/i,
-    /\b(File\.(open|read|write|read|readlines|exist\?|rename|delete))\b/i,
-    /\b(Dir\.(glob|foreach|entries|mkdir|pwd))\b/i
+    /\bfs\.(read|write|open|close|readFile|writeFile|appendFile|readdir|readSync|writeSync|access|stat|unlink|rename|mkdir|rmdir|createReadStream|createWriteStream)\b/i,
+    /\bpath\.(join|resolve|normalize)\s*\(/i,
+    /\b(open|with\s+open)\s*\(/i,
+    /\bos\.(path\.|listdir|walk|access|remove|rename|stat)\b/i,
+    /\b(fopen|file_get_contents|file_put_contents|readfile|include|require)\s*\(/i,
+    /\b(File|FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile)\s*\(/i,
+    /\bFiles\.(read|write|list|lines|walk|move|copy|delete|exists|createDirectory|createFile)\b/i,
+    /\bPaths\.get\s*\(/i,
+    /\bFile\.(open|read|write|readlines|exist\?|rename|delete|chmod|unlink)\b/i,
+    /\bDir\.(glob|foreach|entries|mkdir|pwd|chdir|rmdir)\b/i
   ];
   
-  // User input patterns
+  // User input patterns - very specific to actual request handling
   const userInputPatterns = [
-    /\b(req\.(params|query|body)|request\.(params|query|body))\b/i,
-    /\b(params|query|body)\[["'].*["']\]/i,
-    /\b(url\.parse|URL|window\.location|location)\b/i,
-    /\b(_GET|_POST|_REQUEST|_FILES)\b/i,
-    /\b(request\.(args|form|values|files)|input\(|raw_input\()\b/i,
-    /\b(user|client|customer|visitor|member|input|param|query|file(name)?|path|dir(ectory)?)\b/i
+    /\breq\.(params|query|body|files)\b/i,
+    /\brequest\.(params|query|body|files|args|form|values|json|data)\b/i,
+    /\b(params|query|body)\[["'][a-zA-Z0-9_]+["']\]/i,
+    /\b\$_(GET|POST|REQUEST|FILES)\[/i,
+    /\bprocess\.argv\[/i,
+    /\bsys\.argv\[/i
   ];
   
   // Check if line contains both a file operation and a user input pattern

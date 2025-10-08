@@ -1,92 +1,112 @@
-import { pgTable, text, serial, integer, boolean, jsonb, timestamp, varchar } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
-  id: serial("id").primaryKey(),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+// User types (simplified, no database)
+export interface User {
+  id: number;
+  username: string;
+  password: string;
+}
+
+export interface InsertUser {
+  username: string;
+  password: string;
+}
+
+export const insertUserSchema = z.object({
+  username: z.string(),
+  password: z.string(),
 });
 
-export const repositories = pgTable("repositories", {
-  id: serial("id").primaryKey(),
-  url: text("url").notNull(),
-  name: text("name").notNull(),
-  owner: text("owner").notNull(),
-  description: text("description"),
-  status: text("status").notNull().default("pending"),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
+// Repository types
+export interface Repository {
+  id: number;
+  url: string;
+  name: string;
+  owner: string;
+  description: string | null;
+  status: string;
+  createdAt: Date;
+}
+
+export interface InsertRepository {
+  url: string;
+  name: string;
+  owner: string;
+  description?: string;
+}
+
+export const insertRepositorySchema = z.object({
+  url: z.string(),
+  name: z.string(),
+  owner: z.string(),
+  description: z.string().optional(),
 });
 
-export const vulnerabilities = pgTable("vulnerabilities", {
-  id: serial("id").primaryKey(),
-  repositoryId: integer("repository_id").notNull(),
-  type: text("type").notNull(),
-  severity: text("severity").notNull(),
-  path: text("path").notNull(), 
-  lineStart: integer("line_start").notNull(),
-  lineEnd: integer("line_end").notNull(),
-  vulnerableCode: text("vulnerable_code").notNull(),
-  remediation: text("remediation").notNull(),
-  description: text("description").notNull(),
-  references: text("references"),
-  status: text("status").notNull().default("open"),
+// Vulnerability types
+export interface Vulnerability {
+  id: number;
+  repositoryId: number;
+  type: string;
+  severity: "critical" | "high" | "moderate" | "low";
+  path: string;
+  lineStart: number;
+  lineEnd: number;
+  vulnerableCode: string;
+  remediation: string;
+  description: string;
+  references: string | null;
+  status: "open" | "in-progress" | "fixed";
+}
+
+export interface InsertVulnerability {
+  repositoryId: number;
+  type: string;
+  severity: "critical" | "high" | "moderate" | "low";
+  path: string;
+  lineStart: number;
+  lineEnd: number;
+  vulnerableCode: string;
+  remediation: string;
+  description: string;
+  references?: string | null;
+  status?: "open" | "in-progress" | "fixed";
+}
+
+export const insertVulnerabilitySchema = z.object({
+  repositoryId: z.number(),
+  type: z.string(),
+  severity: z.enum(["critical", "high", "moderate", "low"]),
+  path: z.string(),
+  lineStart: z.number(),
+  lineEnd: z.number(),
+  vulnerableCode: z.string(),
+  remediation: z.string(),
+  description: z.string(),
+  references: z.string().nullable().optional(),
+  status: z.enum(["open", "in-progress", "fixed"]).optional(),
 });
 
-export const sandboxDeployments = pgTable("sandbox_deployments", {
-  id: serial("id").primaryKey(),
-  repositoryId: integer("repository_id").notNull(),
-  status: text("status").notNull().default("pending"),
-  logs: text("logs"),
-  startedAt: timestamp("started_at").notNull().defaultNow(),
-  completedAt: timestamp("completed_at"),
+// Sandbox Deployment types
+export interface SandboxDeployment {
+  id: number;
+  repositoryId: number;
+  status: string;
+  logs: string | null;
+  startedAt: Date;
+  completedAt: Date | null;
+}
+
+export interface InsertSandboxDeployment {
+  repositoryId: number;
+  status?: string;
+  logs?: string | null;
+}
+
+export const insertSandboxDeploymentSchema = z.object({
+  repositoryId: z.number(),
+  status: z.string().optional(),
+  logs: z.string().nullable().optional(),
 });
-
-// Insert schemas
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
-});
-
-export const insertRepositorySchema = createInsertSchema(repositories).pick({
-  url: true,
-  name: true,
-  owner: true,
-  description: true,
-});
-
-export const insertVulnerabilitySchema = createInsertSchema(vulnerabilities).pick({
-  repositoryId: true,
-  type: true,
-  severity: true,
-  path: true, 
-  lineStart: true,
-  lineEnd: true,
-  vulnerableCode: true,
-  remediation: true,
-  description: true,
-  references: true,
-  status: true,
-});
-
-export const insertSandboxDeploymentSchema = createInsertSchema(sandboxDeployments).pick({
-  repositoryId: true,
-  status: true,
-  logs: true,
-});
-
-// Types
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
-
-export type InsertRepository = z.infer<typeof insertRepositorySchema>;
-export type Repository = typeof repositories.$inferSelect;
-
-export type InsertVulnerability = z.infer<typeof insertVulnerabilitySchema>;
-export type Vulnerability = typeof vulnerabilities.$inferSelect;
-
-export type InsertSandboxDeployment = z.infer<typeof insertSandboxDeploymentSchema>;
-export type SandboxDeployment = typeof sandboxDeployments.$inferSelect;
 
 // Extended schemas for form validation
 export const githubUrlSchema = z.object({

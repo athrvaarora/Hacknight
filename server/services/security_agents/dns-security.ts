@@ -1,15 +1,17 @@
 import { InsertVulnerability } from "@shared/schema";
 import { AnalysisAgent } from '../github';
+import { aiAnalyzer } from '../ai-analyzer';
 
 /**
  * DnsSecurityAgent
- * Detects DNS security issues in the code
+ * Detects DNS security issues in the code with AI-enhanced analysis
  */
 export const DnsSecurityAgent: AnalysisAgent = {
   name: "DnsSecurityAgent",
-  description: "Detects DNS security issues in the code",
+  description: "Detects DNS security issues in the code with AI-enhanced analysis",
   analyzeFile: async (filePath: string, content: string) => {
     const vulnerabilities: InsertVulnerability[] = [];
+    console.log(`DNS Security Agent: Analyzing ${filePath}`);
     const lines = content.split('\n');
     const patterns = [
       /dns\.lookup\s*\(/i,
@@ -95,10 +97,13 @@ Additional recommendations:
 - Use DNS-over-HTTPS where appropriate for privacy
 - Monitor for DNS tunneling attacks`;
             
-            vulnerabilities.push({
+            console.log(`DNS Security Agent: Found potential vulnerability at line ${i + 1} in ${filePath}`);
+            
+            // Default vulnerability that will be reported
+            const defaultVulnerability = {
               repositoryId: 0, // Placeholder, will be set later
               type: "DNS Security Issue",
-              severity: "moderate",
+              severity: "moderate" as const,
               path: filePath,
               lineStart: startLine + 1,
               lineEnd: endLine + 1,
@@ -106,8 +111,29 @@ Additional recommendations:
               remediation,
               description: "DNS security vulnerability detected. The application performs DNS lookups using untrusted input without proper validation, which could lead to DNS rebinding attacks or server-side request forgery.",
               references: "OWASP: Server-Side Request Forgery Prevention\nCWE-20: Improper Input Validation\nMITRE ATT&CK: T1071.004 - Application Layer Protocol: DNS",
-              status: "open"
-            });
+              status: "open" as const
+            };
+            
+            // Try AI enhancement
+            try {
+              const aiAnalysis = await aiAnalyzer.analyzeCodeForVulnerability(
+                vulnerableCode,
+                filePath,
+                'dns-security',
+                'Analyzing for DNS security vulnerabilities where untrusted input affects DNS lookups'
+              );
+              
+              // Use AI analysis to enhance the vulnerability report if available
+              if (aiAnalysis.isVulnerable && aiAnalysis.remediation) {
+                defaultVulnerability.remediation = aiAnalysis.remediation;
+                defaultVulnerability.description = `DNS security vulnerability detected. ${aiAnalysis.explanation}`;
+              }
+            } catch (error) {
+              console.error(`DNS Security Agent: AI analysis failed for ${filePath}:`, error);
+            }
+            
+            // Always report the vulnerability if pattern matches
+            vulnerabilities.push(defaultVulnerability);
             
             break;
           }
@@ -115,6 +141,7 @@ Additional recommendations:
       }
     }
     
+    console.log(`DNS Security Agent: Found ${vulnerabilities.length} vulnerabilities in ${filePath}`);
     return vulnerabilities;
   }
 };
